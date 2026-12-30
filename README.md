@@ -18,6 +18,10 @@ its own speed while the pages turn and picks up where it left off.
 
 ## Try it
 
+**On a phone or computer: https://charles-asrg.github.io/riffle/**. It updates after every push to `main`.
+
+To run it yourself:
+
 ```sh
 make studio     # then open http://localhost:8000
 make test       # studio logic and firmware core, on a normal computer
