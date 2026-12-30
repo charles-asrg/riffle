@@ -1,0 +1,6 @@
+build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+managed_components/
+node_modules/
+.DS_Store

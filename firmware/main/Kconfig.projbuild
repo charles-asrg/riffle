@@ -1,0 +1,74 @@
+menu "Riffle"
+    config RIFFLE_LEAVES
+        int "Pages in the book"
+        range 2 200
+        default 24
+
+    comment "Screen (ST7789, 240x320). Checked against published pinouts for the Waveshare 2.8 inch board."
+    config RIFFLE_LCD_MOSI
+        int "MOSI"
+        default 45
+    config RIFFLE_LCD_SCLK
+        int "SCLK"
+        default 40
+    config RIFFLE_LCD_CS
+        int "CS"
+        default 42
+    config RIFFLE_LCD_DC
+        int "DC"
+        default 41
+    config RIFFLE_LCD_RST
+        int "RST"
+        default 39
+    config RIFFLE_LCD_BL
+        int "Backlight"
+        default 5
+    config RIFFLE_LCD_MHZ
+        int "SPI clock in MHz"
+        default 40
+    config RIFFLE_LCD_FLIP
+        bool "Turn the picture upside down"
+        default n
+
+    comment "Speaker (I2S DAC). NOT CONFIRMED: check these three against your board's schematic."
+    config RIFFLE_I2S_BCK
+        int "Bit clock"
+        default 48
+    config RIFFLE_I2S_WS
+        int "Word select (LRCK)"
+        default 38
+    config RIFFLE_I2S_DOUT
+        int "Data"
+        default 47
+    config RIFFLE_VOLUME
+        int "Volume, percent"
+        range 0 100
+        default 70
+
+    comment "Page sensors. 15 and 18 are listed as spare on the header; 44 is the UART RX pin."
+    config RIFFLE_SENSE_A
+        int "Upper edge sensor (A)"
+        default 15
+    config RIFFLE_SENSE_B
+        int "Lower edge sensor (B)"
+        default 18
+    config RIFFLE_SENSE_HOME
+        int "Hall switch"
+        default 44
+    config RIFFLE_EDGE_HIGH
+        bool "Edge sensors go high (not low) when a page passes"
+        default n
+    config RIFFLE_HOME_HIGH
+        bool "Hall switch reads high when every page is up"
+        default y
+        help
+            True for the usual open-drain switch, which pulls low near a magnet.
+
+    comment "Changing the reel over Wi-Fi"
+    config RIFFLE_WIFI_BUTTON
+        int "Button that turns Wi-Fi on and off"
+        default 0
+    config RIFFLE_WIFI_PASSWORD
+        string "Wi-Fi password (8 characters or more)"
+        default "flipflip"
+endmenu

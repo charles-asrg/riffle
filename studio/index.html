@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riffle flipbook studio</title>
+<meta name="claude:search" content="A flipbook on screen that you flick with a finger, where the pictures and the sound can be changed. Drag across the pages to riffle them, and the sound speeds up and slows down with your hand. Draw page by page, bring in a video or photos, choose a sound, and save the reel as a file for a handheld book. Bright yellow page with a red book. Also known as a kineograph, flip book maker or animation studio.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Work+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>Riffle</h1>
+  <p>A flipbook whose pages can become anything.</p>
+</header>
+
+<main>
+<section class="band stage" aria-label="The book">
+  <canvas id="book" tabindex="0" role="img" aria-label="A flipbook. Drag across it, or use the left and right arrow keys, to turn its pages."></canvas>
+  <div class="deck">
+    <button id="play" class="main">Flick</button>
+    <button id="mute" aria-pressed="false">Sound on</button>
+    <label class="speed">Slow <input id="speed" type="range" min="3" max="26" value="12" aria-label="Speed, pages a second"> Fast</label>
+    <span id="where" class="where"></span>
+  </div>
+  <p class="hint">Drag across the pages. The sound goes as fast as you do.</p>
+</section>
+
+<section class="band shelf" aria-labelledby="h-reels">
+  <h2 id="h-reels">Change the pages</h2>
+  <div id="reels" class="reels"></div>
+  <div class="row">
+    <button id="blank">Start with blank pages</button>
+    <label class="btn">Use a video or photos<input id="pick" type="file" accept="video/*,image/*,.riffle" multiple></label>
+  </div>
+  <p id="note" class="note" role="status"></p>
+</section>
+
+<section class="band make" aria-labelledby="h-make">
+  <h2 id="h-make">Draw on them</h2>
+  <div class="cols">
+    <div>
+      <div class="paper"><canvas id="ghost" width="320" height="240"></canvas><canvas id="draw" width="320" height="240" aria-label="Page to draw on"></canvas></div>
+      <div class="row pager">
+        <button id="prev" aria-label="Previous page">Back</button>
+        <output id="pageno"></output>
+        <button id="next" aria-label="Next page">Next</button>
+        <button id="copy">Copy the page before</button>
+      </div>
+      <div id="strip" class="strip" aria-label="All pages"></div>
+    </div>
+    <div class="tools">
+      <fieldset><legend>Pen</legend>
+        <div id="inks" class="inks"></div>
+        <div class="row" id="sizes"></div>
+        <label class="check"><input id="onion" type="checkbox" checked> Show the page before</label>
+        <div class="row"><button id="undo">Undo</button><button id="wipe">Clear page</button><button id="add">Add page</button><button id="cut">Remove page</button></div>
+      </fieldset>
+      <fieldset><legend>Sound</legend>
+        <div id="sounds" class="row"></div>
+        <div class="row"><label class="btn">Use a sound file<input id="audio" type="file" accept="audio/*"></label><button id="rec" hidden>Record</button></div>
+      </fieldset>
+      <fieldset><legend>Pages</legend>
+        <label class="field">Name <input id="title" type="text" maxlength="40" autocomplete="off"></label>
+        <div class="row" id="looks"></div>
+        <label class="check"><input id="ends" type="checkbox"> Stop on the last page</label>
+      </fieldset>
+    </div>
+  </div>
+</section>
+
+<section class="band send" aria-labelledby="h-send">
+  <div>
+    <h2 id="h-send">Send it to the book</h2>
+    <p>The handheld book is still a prototype. The files it will play are the ones you save here.</p>
+    <button id="save" class="main">Save this reel</button>
+    <button id="forget" hidden>Delete this reel</button>
+    <p id="size" class="note"></p>
+  </div>
+  <ol>
+    <li>Save the reel to your phone.</li>
+    <li>Press the button on the book and join its Wi-Fi, called Riffle.</li>
+    <li>Open 192.168.4.1, choose the file and give the book a flick.</li>
+  </ol>
+</section>
+</main>
+
+<dialog id="clip">
+  <form method="dialog">
+    <h2>Pick the moment</h2>
+    <video id="video" muted playsinline></video>
+    <label class="field">Start at <output id="startat">0.0 s</output><input id="start" type="range" min="0" max="1" step="0.05" value="0"></label>
+    <div class="row" id="flicks"></div>
+    <progress id="busy" max="1" value="0" hidden></progress>
+    <p id="cliperr" class="note" role="status"></p>
+    <div class="row"><button id="useclip" type="button" class="main">Make the pages</button><button id="noclip" value="no">Cancel</button></div>
+  </form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

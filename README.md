@@ -1,1 +1,41 @@
-# riffle
+# Riffle
+
+A flipbook you hold in your hands, whose pages can become anything. Send it a new reel and the
+same paper-feeling book plays a different animation, with a different sound. The sound follows
+your thumb: flick faster and it plays faster, stop and it stops.
+
+![The book in the studio, part way through the whale reel](docs/book.png)
+
+## What works today
+
+| Part | State |
+|---|---|
+| **Studio** (`studio/`): flick the book on screen, draw pages, bring in video or photos, change the sound, save a reel | Works in the browser, tested |
+| **Reel file** (`docs/format.md`): one small file holding pictures and sound | Written by the studio, read by the firmware, tested on both sides |
+| **Firmware** (`firmware/`): counts real pages, shows the picture, plays the sound, takes new reels over Wi-Fi | Compiles for the ESP32-S3. **Not yet run on a board** |
+| **The object** (`docs/hardware.md`): pages, sensors, case | Planned, with parts and prices. **Not yet built** |
+
+## Try it
+
+```sh
+make studio     # then open http://localhost:8000
+make test       # studio logic and firmware core, on a normal computer
+```
+
+`make test` needs Node 22 and a C++17 compiler. There is nothing to install. The browser test
+needs Playwright: `node studio/test/e2e.js http://localhost:8000/ build`.
+
+## How it fits together
+
+```
+ studio ── whale.riffle ──► book's Wi-Fi page ──► flash
+                                                    │
+ page falls ─► two edge sensors ─► LeafCounter ─► PageClock ─► screen: this picture
+               and a magnet                          └───────► Scrub: this moment of sound
+```
+
+A reel can be longer than the book. When the pages are lifted back for another flick, the story
+carries on from the picture that was showing.
+
+`PageClock` and `Scrub` exist twice, in JavaScript and C++, so the book on screen behaves like the
+book in your hand. If you change one, change the other: the tests compare them.

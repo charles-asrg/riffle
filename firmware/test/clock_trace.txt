@@ -1,0 +1,26 @@
+# Shared by the C++ and JavaScript tests, so the book and the studio agree.
+# set <frames> <ends> | move <leaf> <position> <frame> | rewind <again> <position> <frame>
+set 24 0
+move 0 0 0
+move 1 1 1
+move 23 23 23
+move 24 24 0
+rewind 0 24 0
+move 5 29 5
+move 3 27 3
+rewind 0 27 3
+move 24 51 3
+# longer than the book: the second flick carries on
+set 48 0
+move 24 24 24
+rewind 0 24 24
+move 23 47 47
+move 24 48 0
+# an ending holds, then the next flick starts over
+set 48 1
+move 24 24 24
+rewind 0 24 24
+move 23 47 47
+move 24 47 47
+rewind 1 0 0
+move 1 1 1
