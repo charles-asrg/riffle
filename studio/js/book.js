@@ -1,13 +1,16 @@
-// Draws the book and its pages in the air. Knows nothing about reels, only pictures.
-import { LEAVES } from './clock.js';
+// Draws the book and its pages in the air. Knows nothing about reels: it asks `picture(n)`
+// for the picture at a position. A page falls showing the first of its pictures, and plays
+// the rest once it has landed.
+import { Glide, LEAVES } from './clock.js';
 
 const HELD = 1.7, STRIPS = 22, FALL = 190; // radians, slices per page, ms
 const PAPER = '#fbf7ea';
 
 export class Book {
-  constructor(canvas) {
+  constructor(canvas, picture) {
+    this.picture = picture;
     this.cv = canvas; this.c = canvas.getContext('2d');
-    this.air = []; this.under = null; this.held = LEAVES; this.dirty = true;
+    this.air = []; this.under = new Glide(0, 0); this.shown = -1; this.held = LEAVES; this.dirty = true;
     this.resize = new ResizeObserver(() => this.fit()); this.resize.observe(canvas);
     this.fit();
   }
@@ -19,16 +22,16 @@ export class Book {
     this.sx = w * 0.5 - this.pw * 0.33; this.cy = h * 0.515; this.dirty = true;
   }
   /** Show a picture with nothing moving. */
-  still(pic, fallen) { this.under = pic; this.air = []; this.held = LEAVES - fallen; this.dirty = true; }
-  /** One page falls on to the pile. */
-  fall(pic, fallen, now) { this.air.push({ pic, from: now, dir: 1 }); this.held = LEAVES - fallen; }
+  still(at, fallen) { this.under = new Glide(at, at); this.air = []; this.held = LEAVES - fallen; this.dirty = true; }
+  /** One page falls on to the pile. The next is expected after `ms`. */
+  fall(from, to, fallen, now, ms) { this.air.push({ glide: new Glide(from, to, now + FALL, ms), from: now, dir: 1 }); this.held = LEAVES - fallen; }
   /** One page goes back, showing what was under it. */
-  lift(pic, under, fallen, now) {
-    this.under = under; this.air = this.air.filter((a) => a.dir < 0);
-    this.air.push({ pic, from: now, dir: -1 }); this.held = LEAVES - fallen;
+  lift(from, to, fallen, now) {
+    this.under = new Glide(to, to); this.air = this.air.filter((a) => a.dir < 0);
+    this.air.push({ glide: new Glide(from, from), from: now, dir: -1 }); this.held = LEAVES - fallen;
   }
   /** The whole pile swings back, ready for another flick. */
-  gather(pic, now) { this.under = pic; this.air = [{ pic, from: now, dir: -1, thick: true }]; this.held = LEAVES; }
+  gather(from, to, now) { this.under = new Glide(to, to); this.air = [{ glide: new Glide(from, from), from: now, dir: -1, thick: true }]; this.held = LEAVES; }
 
   // Follow a page from the spine to its free edge. The edge trails behind the turn.
   slices(angle, curl) {
@@ -74,11 +77,12 @@ export class Book {
   draw(now) {
     this.air = this.air.filter((a) => {
       if (now - a.from < FALL * (a.thick ? 1.7 : 1)) return true;
-      if (a.dir > 0) this.under = a.pic;
+      if (a.dir > 0) this.under = a.glide;
       this.dirty = true; return false;
     });
-    if (!this.air.length && !this.dirty) return;
-    this.dirty = false;
+    const under = this.under.at(now);
+    if (!this.air.length && !this.dirty && under === this.shown) return;
+    this.dirty = false; this.shown = under;
     const { c, d, w, h, sx, cy, pw, ph } = this, m = pw * 0.045;
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
 
@@ -98,7 +102,7 @@ export class Book {
     c.strokeStyle = '#b9ae90'; c.lineWidth = 0.5;
     for (let k = 1; k < deep; k += 1.1) { c.beginPath(); c.moveTo(sx + pw + k, cy - ph / 2 + k); c.lineTo(sx + pw + k, cy + ph / 2 + k); c.lineTo(sx, cy + ph / 2 + k); c.stroke(); }
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    if (this.under) c.drawImage(this.under, sx, cy - ph / 2, pw, ph);
+    c.drawImage(this.picture(under), sx, cy - ph / 2, pw, ph);
     const gutter = c.createLinearGradient(sx, 0, sx + pw * 0.14, 0);
     gutter.addColorStop(0, 'rgba(20,20,60,.4)'); gutter.addColorStop(1, 'rgba(20,20,60,0)');
     c.fillStyle = gutter; c.fillRect(sx, cy - ph / 2, pw * 0.14, ph);
@@ -116,7 +120,7 @@ export class Book {
       sh.addColorStop(0, 'rgba(20,20,60,.34)'); sh.addColorStop(1, 'rgba(20,20,60,0)');
       c.fillStyle = sh; c.fillRect(sx, cy - ph / 2, Math.min(pw, reach + pw * 0.12), ph);
       if (a.thick) for (let k = 6; k > 0; k--) this.leaf(null, angle + k * 0.02 * bend, 0.2 * bend, 0.8);
-      this.leaf(a.pic, angle, a.dir * 0.75 * bend);
+      this.leaf(this.picture(a.glide.at(now)), angle, a.dir * 0.75 * bend);
     }
   }
 }

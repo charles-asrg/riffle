@@ -105,3 +105,4 @@ Add a line whenever something is tested. Failures are the useful ones.
 | Date | Gate | What we did | What happened | So we will |
 |---|---|---|---|---|
 | 2026-12-29 | 0 | Put the studio online | Passes automated tests in desktop Chromium at phone size | Test on real phones |
+| 2026-12-30 | 0 | First outside tester added videos and flicked the wedding on a phone | "24 pages doesn't leave much space for animation." The wedding "just reflips the first 24 pages". **Our bug:** a thumb flick jumped back to the start, so the ending never showed. Our tests had only used the button | Fixed, with a test that swipes. Each page now plays several pictures, so a flick can hold 72. Ask the tester to try again before deciding between presets and people's own videos |

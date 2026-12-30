@@ -1,6 +1,6 @@
 // Turns files into pages.
 import { W, H } from './samples.js';
-import { PACE, decodeAudio } from './sounds.js';
+import { decodeAudio } from './sounds.js';
 
 export const page = (paint) => {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -25,7 +25,7 @@ export async function fromImages(files) {
   }
   if (!pics.length) throw new Error('That picture could not be opened. Try a JPEG or PNG.');
   if (pics.length === 1) // one photo: move slowly in and out
-    return Array.from({ length: 24 }, (_, i) => page((c) => cover(c, pics[0], pics[0].width, pics[0].height, 1.15 - 0.15 * Math.cos((i / 24) * 6.2832))));
+    return Array.from({ length: 48 }, (_, i) => page((c) => cover(c, pics[0], pics[0].width, pics[0].height, 1.15 - 0.15 * Math.cos((i / 48) * 6.2832))));
   const n = Math.min(72, Math.max(24, pics.length));
   return Array.from({ length: n }, (_, i) => { const b = pics[Math.floor((i * pics.length) / n)]; return page((c) => cover(c, b, b.width, b.height)); });
 }
@@ -59,11 +59,11 @@ export async function openVideo(video, file) {
   try { await ready; } catch { throw new Error('This browser cannot open that video. An MP4 usually works.'); }
 }
 
-/** Pages at the pace of real life, so a natural flick plays the clip at its real speed. */
-export async function fromVideo(video, file, start, flicks, progress) {
-  const pages = Math.max(2, Math.min(flicks * 24, Math.floor((video.duration - start) * PACE))), out = [];
+/** `perSecond` pictures from each second of the clip. */
+export async function fromVideo(video, file, start, seconds, perSecond, progress) {
+  const length = Math.min(seconds, video.duration - start), pages = Math.max(2, Math.floor(length * perSecond + 0.01)), out = [];
   for (let i = 0; i < pages; i++) {
-    const at = Math.min(video.duration - 0.01, start + i / PACE);
+    const at = Math.min(video.duration - 0.01, start + i / perSecond);
     if (Math.abs(video.currentTime - at) > 0.001) {
       const there = once(video, 'seeked', 4000); video.currentTime = at;
       try { await there; } catch { throw new Error('The video stopped loading. Try a shorter clip.'); }
@@ -71,5 +71,5 @@ export async function fromVideo(video, file, start, flicks, progress) {
     out.push(page((c) => cover(c, video, video.videoWidth, video.videoHeight)));
     progress((i + 1) / pages);
   }
-  return { pages: out, track: await decodeAudio(await file.arrayBuffer(), start, pages / PACE) };
+  return { pages: out, track: await decodeAudio(await file.arrayBuffer(), start, length) };
 }

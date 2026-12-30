@@ -27,7 +27,7 @@ export const frameBytes = (w, h, bits) => Math.ceil((w * bits) / 8) * h;
 /**
  * reel: {title, width, height, bits: 1|4, ends, palette: Uint16Array(16),
  *        frames: Uint8Array[] (one palette index per pixel),
- *        track: Int16Array, song: bool, clips: Int16Array[], cues: [{frame, clip}], rate}
+ *        track: Int16Array, song: bool, whole: bool, clips: Int16Array[], cues: [{frame, clip}], rate}
  */
 export function encode(reel) {
   const { width: w, height: h, bits, frames } = reel;
@@ -46,7 +46,7 @@ export function encode(reel) {
   const out = new Uint8Array(at), v = new DataView(out.buffer);
   out.set([82, 70, 76, 49]); // RFL1
   v.setUint16(4, w, true); v.setUint16(6, h, true);
-  v.setUint8(8, bits); v.setUint8(9, (reel.ends ? 1 : 0) | (reel.song ? 2 : 0));
+  v.setUint8(8, bits); v.setUint8(9, (reel.ends ? 1 : 0) | (reel.song ? 2 : 0) | (reel.whole ? 4 : 0));
   v.setUint16(10, frames.length, true);
   v.setUint32(12, framesAt, true);
   v.setUint32(16, trackAt, true); v.setUint32(20, track.length, true);
@@ -137,7 +137,7 @@ export function decode(bytes) {
   if (end < 0) bad('title has no end');
   return {
     title: new TextDecoder().decode(t.subarray(0, end)), width, height, bits,
-    ends: !!(v.getUint8(9) & 1), song: !!(v.getUint8(9) & 2), rate, frames, track, clips, cues,
+    ends: !!(v.getUint8(9) & 1), song: !!(v.getUint8(9) & 2), whole: !!(v.getUint8(9) & 4), rate, frames, track, clips, cues,
     palette: Uint16Array.from({ length: 16 }, (_, i) => v.getUint16(48 + i * 2, true)),
   };
 }

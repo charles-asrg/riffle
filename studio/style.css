@@ -68,6 +68,6 @@ li::before{content:counter(s);font:22px/44px "Bowlby One","Arial Black",sans-ser
 
 dialog{border:0;border-radius:14px;padding:22px;width:min(460px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0b1140cc}dialog form{display:grid;gap:14px}
-video{width:100%;aspect-ratio:4/3;object-fit:cover;background:#0f1748;border-radius:6px}progress{width:100%;accent-color:var(--red)}
+video{max-width:100%;height:min(30vh,300px);justify-self:center;aspect-ratio:4/3;object-fit:cover;background:#0f1748;border-radius:6px}progress{width:100%;accent-color:var(--red)}
 [hidden]{display:none!important}
 @media(max-width:760px){.cols,.send{grid-template-columns:minmax(0,1fr)}.reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.reels button{width:auto}#book{aspect-ratio:1.3}}

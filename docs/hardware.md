@@ -17,8 +17,17 @@ a stand-in, but it is cheap, in colour, and can be built now.
 | Display cost, 24 pages | [$26 board](https://www.waveshare.com/esp32-s3-touch-lcd-2.8.htm), one screen | about $335 in panels ([24 at $13.96](https://www.seeedstudio.com/2-9-Flexible-Monochrome-ePaper-Display-with-296x128-Pixels-p-5780.html)) |
 | Thickness of the pages | whatever card you choose | about 8 mm bare ([0.34 mm each](https://www.good-display.com/product/209.html)) |
 | Picture | 320 × 240, colour | 296 × 128, black and white |
+| Pictures in one flick | up to 72 today: each page can play several | 24: one to a page, whatever the reel |
 | Changing the reel | instant | [0.3 s partial, 3 s full](https://www.good-display.com/product/209.html) for each panel |
 | Hardest part | sensing each page | 24 ribbon cables that bend at the spine on every flick |
+
+**The pages do not limit the animation, as long as there is one screen.** With window pages, a
+falling page is a trigger, not a picture. Three pictures to a page makes a 24-page book as smooth as
+a 72-page one and no thicker. It also means the book could have *fewer* pages. Try 12 and 16 at gate 1.
+With true pages this trick is gone, and reels have to be designed for 24 pictures.
+
+What does limit it: a flick lasts about two seconds, and the 3 MB reel space holds 72 colour
+pictures. The board has a memory card slot, which could hold minutes, but the firmware does not use it yet.
 
 **Build window pages first.** The big unknown is whether people enjoy flicking a book that can
 change. That costs under $100 to find out. The studio, reel file, page counting and sound all

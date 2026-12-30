@@ -16,10 +16,11 @@ class Scrub {
     for (auto& v : voices_) v = {};
     head_ = target_ = speed_ = 0;
     gain_ = 0;
-    left_ = 0;
+    left_ = last_ = 0;
   }
 
   void jump(int position) {
+    last_ = position;
     if (reel_->song) return;  // a song does not care which page it is
     head_ = target_ = position * perPage_;
     speed_ = 0;
@@ -31,14 +32,9 @@ class Scrub {
     if (reel_->song) left_ = int(reel_->rate / 2);  // half a second of playing for each page
     target_ = position * perPage_;
     speed_ = std::max(-4.0, std::min(4.0, (target_ - head_) / (t * reel_->rate)));
-    reel_->cuesAt(position % reel_->frames, [this](Pcm c) {
-      Voice* pick = voices_;  // a free voice, or else the one that has played longest
-      for (auto& v : voices_) {
-        if (!v.pcm.data) { pick = &v; break; }
-        if (v.at > pick->at) pick = &v;
-      }
-      if (c.samples) *pick = {c, 0};
-    });
+    // One page can carry several pictures, and any of them may have a cue.
+    int p = position > last_ ? std::max(last_ + 1, position - 15) : position;
+    for (last_ = position; p <= position; p++) cue(p % reel_->frames);
   }
 
   void render(int16_t* out, int count) {
@@ -84,6 +80,17 @@ class Scrub {
   }
 
  private:
+  void cue(uint16_t frame) {
+    reel_->cuesAt(frame, [this](Pcm c) {
+      Voice* pick = voices_;  // a free voice, or else the one that has played longest
+      for (auto& v : voices_) {
+        if (!v.pcm.data) { pick = &v; break; }
+        if (v.at > pick->at) pick = &v;
+      }
+      if (c.samples) *pick = {c, 0};
+    });
+  }
+
   static constexpr int kVoices = 4;
   struct Voice {
     Pcm pcm;
@@ -92,7 +99,7 @@ class Scrub {
   const Reel* reel_ = nullptr;
   double perPage_ = 0, head_ = 0, target_ = 0, speed_ = 0;
   float gain_ = 0;
-  int left_ = 0;
+  int left_ = 0, last_ = 0;
   Voice voices_[kVoices];
 };
 

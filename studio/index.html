@@ -21,7 +21,7 @@
   <div class="deck">
     <button id="play" class="main">Flick</button>
     <button id="mute" aria-pressed="false">Sound on</button>
-    <label class="speed">Slow <input id="speed" type="range" min="3" max="26" value="12" aria-label="Speed, pages a second"> Fast</label>
+    <label class="speed">Slow <input id="speed" type="range" min="3" max="24" value="12" aria-label="Speed, pages a second"> Fast</label>
     <span id="where" class="where"></span>
   </div>
   <p id="hint" class="hint">Drag across the pages. The sound goes as fast as you do.</p>
@@ -41,21 +41,22 @@
   <h2 id="h-make">Draw on them</h2>
   <div class="cols">
     <div>
-      <div class="paper"><canvas id="ghost" width="320" height="240"></canvas><canvas id="draw" width="320" height="240" aria-label="Page to draw on"></canvas></div>
+      <div class="paper"><canvas id="ghost" width="320" height="240"></canvas><canvas id="draw" width="320" height="240" aria-label="Picture to draw on"></canvas></div>
       <div class="row pager">
-        <button id="prev" aria-label="Previous page">Back</button>
+        <button id="prev" aria-label="Previous picture">Back</button>
         <output id="pageno"></output>
-        <button id="next" aria-label="Next page">Next</button>
-        <button id="copy">Copy the page before</button>
+        <button id="next" aria-label="Next picture">Next</button>
+        <button id="copy">Copy the picture before</button>
       </div>
-      <div id="strip" class="strip" aria-label="All pages"></div>
+      <div id="strip" class="strip" aria-label="All pictures"></div>
+      <p>The book always has 24 pages. More pictures make it smoother and longer, never thicker. Up to 72.</p>
     </div>
     <div class="tools">
       <fieldset><legend>Pen</legend>
         <div id="inks" class="inks"></div>
         <div class="row" id="sizes"></div>
-        <label class="check"><input id="onion" type="checkbox" checked> Show the page before</label>
-        <div class="row"><button id="undo">Undo</button><button id="wipe">Clear page</button><button id="add">Add page</button><button id="cut">Remove page</button></div>
+        <label class="check"><input id="onion" type="checkbox" checked> Show the picture before</label>
+        <div class="row"><button id="undo">Undo</button><button id="wipe">Clear picture</button><button id="add">Add picture</button><button id="cut">Remove picture</button></div>
       </fieldset>
       <fieldset><legend>Sound</legend>
         <div id="sounds" class="row"></div>
@@ -63,10 +64,11 @@
         <div id="songbar" hidden><label class="field"><span>Start the song at <output id="songat">0:00</output></span><input id="songfrom" type="range" min="0" max="1" step="0.5" value="0"></label><p id="songfits" class="note"></p></div>
         <div class="row" id="how" hidden></div>
       </fieldset>
-      <fieldset><legend>Pages</legend>
+      <fieldset><legend>This reel</legend>
         <label class="field">Name <input id="title" type="text" maxlength="40" autocomplete="off"></label>
         <div class="row" id="looks"></div>
-        <label class="check"><input id="ends" type="checkbox"> Stop on the last page</label>
+        <div class="row" id="spread"></div>
+        <label class="check"><input id="ends" type="checkbox"> Rest on the last picture</label>
       </fieldset>
     </div>
   </div>
@@ -92,11 +94,13 @@
   <form method="dialog">
     <h2>Pick the moment</h2>
     <video id="video" muted playsinline></video>
-    <label class="field">Start at <output id="startat">0.0 s</output><input id="start" type="range" min="0" max="1" step="0.05" value="0"></label>
-    <div class="row" id="flicks"></div>
+    <label class="field"><span>Start at <output id="startat">0.0 s</output></span><input id="start" type="range" min="0" max="1" step="0.05" value="0"></label>
+    <div class="row" id="lengths"></div>
+    <div class="row" id="ways"></div>
+    <p id="plan" class="note"></p>
     <progress id="busy" max="1" value="0" hidden></progress>
     <p id="cliperr" class="note" role="status"></p>
-    <div class="row"><button id="useclip" type="button" class="main">Make the pages</button><button id="noclip" value="no">Cancel</button></div>
+    <div class="row"><button id="useclip" type="button" class="main">Make the reel</button><button id="noclip" value="no">Cancel</button></div>
   </form>
 </dialog>
 <script type="module" src="js/app.js"></script>

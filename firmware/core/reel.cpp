@@ -47,6 +47,7 @@ const char* Reel::open(const uint8_t* d, size_t size) {
   r.bits = d[8];
   r.ends = d[9] & 1;
   r.song = d[9] & 2;
+  r.whole = d[9] & 4;
   r.frames = u16(d + 10);
   if (!r.width || !r.height || !r.frames || (r.bits != 1 && r.bits != 4)) return "bad picture size";
   r.stride_ = (uint32_t(r.width) * r.bits + 7) / 8;

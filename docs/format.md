@@ -10,7 +10,7 @@ All numbers are little-endian. Every offset is from the start of the file and a 
 | 0 | 4 bytes | `RFL1` |
 | 4 | u16, u16 | width, height |
 | 8 | u8 | pixel format: `1` = 1 bit per pixel, `4` = 4 bits per pixel |
-| 9 | u8 | flags: bit 0 = the reel has an ending (does not loop); bit 1 = the track is a song |
+| 9 | u8 | flags: bit 0 = the reel has an ending (does not loop); bit 1 = the track is a song; bit 2 = every flick shows the whole reel |
 | 10 | u16 | frame count |
 | 12 | u32 | frames offset |
 | 16 | u32, u32 | track offset, track length in samples (0 = no track) |
@@ -26,6 +26,11 @@ All numbers are little-endian. Every offset is from the start of the file and a 
 
 **Frames** are stored back to back. A pixel is an index into the palette. Rows are padded to a
 whole byte. The leftmost pixel is in the highest bits. 1-bit reels use palette entries 0 and 1.
+
+**Pictures and pages.** The book has a fixed number of pages; a reel can have more pictures. With
+bit 2 set, the reel is spread evenly over the pages, and each page that falls plays its share of
+pictures in quick succession. Without it, each page shows one picture and the next flick carries on
+from there.
 
 **Track** is signed 16-bit mono, and it moves only when the pages do. There are two kinds:
 

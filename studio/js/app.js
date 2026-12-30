@@ -11,7 +11,7 @@ const say = (msg = '') => { $('note').textContent = msg; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Reels ---------------------------------------------------------------------
-// {id, title, pages: canvas[], look: 'colour'|'ink', grain, ends, sound: key|'own',
+// {id, title, pages: canvas[] (one for each picture), whole: every flick shows all of them, look: 'colour'|'ink', grain, ends, sound: key|'own',
 //  track, clips, cues, song, source: the whole song it was cut from, from: seconds, mine, built: {palette, frames}, shown: canvas[]}
 
 const reels = [];
@@ -42,18 +42,20 @@ const bitsOf = (r) => (r.look === 'ink' ? 1 : 4);
 function cutSong(r) {
   if (!r.source) return;
   const room = (MAX_BYTES - HEADER - 64 - r.pages.length * frameBytes(W, H, bitsOf(r))) / 2;
-  const n = r.song ? Math.min(room, 60 * RATE) : (r.pages.length / PACE) * RATE, at = Math.floor(r.from * RATE);
+  const n = r.song ? Math.min(room, 60 * RATE) : (turns(r) / PACE) * RATE, at = Math.floor(r.from * RATE);
   r.track = r.source.slice(at, at + Math.max(0, Math.floor(n)));
   const fade = Math.min(RATE / 4, r.track.length / 2); // so it does not click where it loops
   if (r.song) for (let i = 0; i < fade; i++) { r.track[i] *= i / fade; r.track[r.track.length - 1 - i] *= i / fade; }
 }
-const setSound = (r, key) => { r.sound = key; r.source = null; Object.assign(r, makeSound(key, r.pages.length)); };
+/** Pages it takes to play a reel through. */
+const turns = (r) => (r.whole ? LEAVES : r.pages.length);
+const setSound = (r, key) => { r.sound = key; r.source = null; Object.assign(r, makeSound(key, r.pages.length, turns(r))); };
 const forFile = (r) => ({
-  title: r.title, width: W, height: H, bits: bitsOf(r), ends: r.ends, song: r.song, rate: RATE,
+  title: r.title, width: W, height: H, bits: bitsOf(r), ends: r.ends, song: r.song, whole: r.whole, rate: RATE,
   palette: r.built.palette, frames: r.built.frames, track: r.track, clips: r.clips, cues: r.cues,
 });
 function addReel(r) {
-  const full = { id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), look: 'colour', ends: false, song: false, track: new Int16Array(0), clips: [], cues: [], sound: 'none', mine: true, ...r };
+  const full = { id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), look: 'colour', ends: false, song: false, whole: true, track: new Int16Array(0), clips: [], cues: [], sound: 'none', mine: true, ...r };
   if (full.sound !== 'own') setSound(full, full.sound);
   build(full); reels.push(full);
   return full;
@@ -63,7 +65,7 @@ function fromFile(bytes, extra = {}) {
   const f = decode(bytes);
   const pages = f.frames.map((ix) => { const pic = paintIndexes(ix, f.palette); return page((c) => cover(c, pic, f.width, f.height)); });
   if (f.width !== W || f.height !== H) throw new Error(`That reel is ${f.width} by ${f.height}. This book takes ${W} by ${H}.`);
-  return { title: f.title, pages, look: f.bits === 1 ? 'ink' : 'colour', ends: f.ends, song: f.song, sound: 'own', track: f.track, clips: f.clips, cues: f.cues, ...extra };
+  return { title: f.title, pages, look: f.bits === 1 ? 'ink' : 'colour', ends: f.ends, song: f.song, whole: f.whole, sound: 'own', track: f.track, clips: f.clips, cues: f.cues, ...extra };
 }
 
 // ---- Your reels are kept in this browser ------------------------------------------
@@ -107,44 +109,59 @@ function wakeAudio() {
 }
 
 // ---- Turning pages -----------------------------------------------------------------
-const book = new Book($('book')), clock = new PageClock(1, false);
-let intro = false, leaf = 0, reach = 0, speed = 0, auto = false, dragging = false, busyUntil = 0, lastTurn = 0;
+const book = new Book($('book'), (n) => reel.shown[n % reel.shown.length]), clock = new PageClock(1, false, true);
+let intro = false, laps = 0, leaf = 0, reach = 0, flow = 0, speed = 0, auto = false, dragging = false, busyUntil = 0, lastTurn = 0;
 
+// `reach` is where the hand is, in pages. `flow` follows it no faster than pages can fall and
+// still be seen, so even the quickest swipe plays the whole story. `leaf` is `flow` in whole pages.
+const FASTEST = 24; // pages a second
 function turnTo(want, now) {
   want = Math.max(0, Math.min(LEAVES, want));
+  const each = (now - lastTurn) / Math.max(1, Math.abs(want - leaf)); // ms for each page
   while (leaf !== want) {
-    const before = clock.frame, at = clock.position, dir = Math.sign(want - leaf);
+    const from = clock.position, dir = Math.sign(want - leaf);
     clock.move(leaf += dir);
-    const pic = reel.shown[clock.frame];
-    if (dir > 0) book.fall(pic, leaf, now); else book.lift(reel.shown[before], pic, leaf, now);
-    if (clock.position !== at) scrub.page(clock.position, (now - lastTurn) / 1000 / Math.max(1, Math.abs(want - leaf + dir)));
+    const to = clock.position;
+    if (dir > 0) book.fall(from, to, leaf, now, each); else book.lift(from, to, leaf, now);
+    if (to !== from) scrub.page(to, each / 1000);
     where();
   }
   lastTurn = now;
 }
 function gather(now) {
-  const again = clock.rewind();
-  if (again) scrub.jump(0);
-  leaf = reach = 0; busyUntil = now + 330;
-  book.gather(reel.shown[clock.frame], now); where();
+  const from = clock.position;
+  if (clock.rewind()) scrub.jump(0);
+  leaf = reach = flow = 0; laps++; busyUntil = now + 300;
+  book.gather(from, clock.position, now); where();
 }
-function where() { $('where').textContent = `Page ${clock.frame + 1} of ${reel.pages.length}`; }
+function where() {
+  const n = reel.pages.length, flicks = Math.ceil(n / LEAVES), part = Math.min(flicks, Math.floor((clock.position % n) / LEAVES) + 1);
+  $('where').textContent = `${!reel.whole && flicks > 1 ? `Flick ${part} of ${flicks}, picture` : 'Picture'} ${clock.frame + 1} of ${n}`;
+}
 
 let prior = performance.now();
 function tick(now) {
   const dt = Math.min(0.05, (now - prior) / 1000); prior = now;
   if (reel && now > busyUntil) {
     if (auto) speed += (+$('speed').value - speed) * Math.min(1, dt * 7);
-    else if (!dragging) { speed *= Math.exp(-dt * 0.9); if (Math.abs(speed) < 2.5) speed = 0; }
+    else if (!dragging) {
+      // Once let go, a flick runs to the last page, as it does in a real book.
+      speed *= Math.exp(-dt * 0.9);
+      if (speed > 0) speed = Math.max(speed, 8); else if (speed > -2.5) speed = 0;
+    }
     if (!dragging && speed) reach = Math.max(0, reach + speed * dt);
     if (!dragging && speed < 0 && reach === 0) speed = 0;
-    const want = Math.floor(reach);
+    if (!auto) reach = Math.min(LEAVES, reach);
+    const most = FASTEST * dt;
+    flow += Math.max(-most, Math.min(most, reach - flow));
+    if (Math.abs(reach - flow) < 1e-6) flow = reach;
+    const want = Math.floor(flow);
     if (want !== leaf) turnTo(want, now);
-    if (intro && clock.position >= LEAVES + 11) stop(); // the opening flick ends mid-leap
-    if (reach >= LEAVES + 0.9) {
-      const done = reel.ends && clock.position >= reel.pages.length - 1;
-      gather(now);
-      if (!dragging && (done || !auto)) stop();
+    if (intro && laps && leaf >= 11) stop(); // the opening flick ends mid-leap
+    if (leaf === LEAVES && reach >= LEAVES) {
+      // Rest on the last picture. Only the Flick button goes round again, and not past an ending.
+      if (!auto || (reel.ends && clock.position >= reel.pages.length - 1)) { reach = flow = LEAVES; if (!dragging) stop(); }
+      else if (flow >= LEAVES + 0.9) gather(now);
     }
   }
   book.draw(now);
@@ -155,6 +172,7 @@ function stop() { auto = intro = false; speed = 0; $('play').textContent = 'Flic
 $('play').onclick = () => {
   wakeAudio();
   if (auto) return stop();
+  if (leaf === LEAVES) gather(performance.now());
   auto = true; speed = 2; $('play').textContent = 'Stop';
 };
 $('mute').onclick = () => {
@@ -162,15 +180,17 @@ $('mute').onclick = () => {
   if (muted) audio?.suspend(); else wakeAudio();
 };
 {
-  const cv = $('book'); let x = 0, trail = [];
+  const cv = $('book'); let x = 0, trail = [], full = false;
   cv.onpointerdown = (e) => {
     if (e.button) return;
-    wakeAudio(); stop(); dragging = true; x = e.clientX; trail = [[e.timeStamp, x]];
+    wakeAudio(); stop(); dragging = true; full = leaf === LEAVES; x = e.clientX; trail = [[e.timeStamp, x]];
     cv.setPointerCapture(e.pointerId);
   };
   cv.onpointermove = (e) => {
     if (!dragging) return;
-    if (performance.now() > busyUntil) reach = Math.max(0, reach + ((e.clientX - x) / (book.pw * 0.8)) * LEAVES);
+    // All the pages are down: moving forwards lifts them for another flick, backwards turns back.
+    if (full && Math.abs(e.clientX - trail[0][1]) > 3) { if (e.clientX > trail[0][1]) gather(performance.now()); full = false; }
+    if (!full) reach = Math.max(0, Math.min(LEAVES, reach + ((e.clientX - x) / (book.pw * 0.8)) * LEAVES));
     x = e.clientX; trail.push([e.timeStamp, x]); trail = trail.filter(([t]) => e.timeStamp - t < 90);
   };
   const up = (e) => {
@@ -182,7 +202,7 @@ $('mute').onclick = () => {
   cv.onpointerup = up; cv.onpointercancel = up;
   cv.onkeydown = (e) => {
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (d) { e.preventDefault(); wakeAudio(); stop(); reach = Math.max(0, leaf + d); if (reach > LEAVES) gather(performance.now()); }
+    if (d) { e.preventDefault(); wakeAudio(); stop(); if (d > 0 && leaf === LEAVES) gather(performance.now()); else reach = Math.max(0, leaf + d); }
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('play').click(); }
   };
 }
@@ -197,7 +217,7 @@ function drawShelf() {
     return b;
   }));
 }
-function restart() { clock.set(reel.pages.length, reel.ends); leaf = reach = 0; stop(); scrub.load(forFile(reel)); book.still(reel.shown[0], 0); where(); }
+function restart() { clock.set(reel.pages.length, reel.ends, reel.whole); leaf = reach = flow = laps = 0; stop(); scrub.load(forFile(reel)); book.still(0, 0); where(); }
 /** Come back to this reel next time. */
 function bookmark() { try { localStorage.setItem('riffle-reel', reel.id); } catch { /* private window */ } }
 function open(r, starting = false) {
@@ -215,13 +235,13 @@ let pending = 0;
 function changed(wait = 250) {
   clearTimeout(pending);
   pending = setTimeout(() => {
-    build(reel); clock.frames = reel.pages.length; clock.ends = reel.ends;
-    scrub.load(forFile(reel)); scrub.jump(clock.position); book.still(reel.shown[clock.frame], leaf);
+    build(reel); Object.assign(clock, { frames: reel.pages.length, ends: reel.ends, whole: reel.whole });
+    scrub.load(forFile(reel)); scrub.jump(clock.position); book.still(clock.position, leaf);
     drawShelf(); weigh(); where(); remember(reel);
   }, wait);
 }
 
-$('blank').onclick = () => { open(addReel({ title: 'My reel', pages: Array.from({ length: 24 }, () => page()), sound: 'musicBox' })); say('24 blank pages, ready below.'); $('h-make').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); };
+$('blank').onclick = () => { open(addReel({ title: 'My reel', pages: Array.from({ length: 24 }, () => page()), sound: 'musicBox' })); say('24 blank pictures, ready below.'); $('h-make').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); };
 $('pick').onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length) return;
@@ -240,20 +260,27 @@ let clip = null;
 async function askClip(file, name) {
   say(''); $('cliperr').textContent = 'Opening the video'; $('useclip').disabled = true; $('clip').showModal();
   try { await openVideo($('video'), file); } catch (err) { $('cliperr').textContent = err.message; return; }
-  clip = { file, name, flicks: 1 };
+  clip = { file, name, seconds: 2, whole: true };
   $('start').max = Math.max(0, $('video').duration - 0.5); $('start').value = 0; $('start').oninput();
-  $('cliperr').textContent = ''; $('useclip').disabled = false; drawFlicks();
+  $('cliperr').textContent = ''; $('useclip').disabled = false; drawPlan();
 }
-function drawFlicks() {
-  options($('flicks'), [[1, 'One flick, 2 s'], [2, 'Two, 4 s'], [3, 'Three, 6 s']], clip?.flicks, (n) => { clip.flicks = n; drawFlicks(); });
+/** All in one flick: 24 a second, up to the 72 that fit. Carrying on: 12 a second, a page each, at real speed. */
+const perSecond = (c) => (c.whole ? Math.min(24, 72 / c.seconds) : PACE);
+function drawPlan() {
+  const { seconds, whole } = clip;
+  options($('lengths'), [2, 4, 6].map((s) => [s, `${s} sec`]), seconds, (s) => { clip.seconds = s; if (s === 2) clip.whole = true; drawPlan(); });
+  $('ways').hidden = seconds === 2;
+  options($('ways'), [[true, 'All in one flick'], [false, `Over ${seconds / 2} flicks`]], whole, (w) => { clip.whole = w; drawPlan(); });
+  $('plan').textContent = !whole ? 'Real speed. Each flick carries on from the last.'
+    : seconds === 2 ? 'Real speed in a normal flick, and the smoothest.' : `A normal flick plays it about ${seconds / 2} times as fast. Flick slowly to see it at real speed.`;
 }
 $('start').oninput = () => { $('video').currentTime = +$('start').value; $('startat').textContent = `${(+$('start').value).toFixed(1)} s`; };
 $('useclip').onclick = async () => {
   const job = clip; $('useclip').disabled = true; $('busy').hidden = false; $('cliperr').textContent = '';
   try {
-    const { pages, track } = await fromVideo($('video'), job.file, +$('start').value, job.flicks, (p) => { $('busy').value = p; });
+    const { pages, track } = await fromVideo($('video'), job.file, +$('start').value, job.seconds, perSecond(job), (p) => { $('busy').value = p; });
     if (clip !== job) return; // cancelled meanwhile
-    const r = addReel({ title: job.name, pages, grain: true, ...(track ? { sound: 'own', track } : { sound: 'none' }) });
+    const r = addReel({ title: job.name, pages, grain: true, whole: job.whole, ends: true, ...(track ? { sound: 'own', track } : { sound: 'none' }) });
     $('clip').close(); open(r); remember(r); wakeAudio(); $('play').click();
   } catch (err) { $('cliperr').textContent = err.message; }
   $('busy').hidden = true; $('useclip').disabled = false;
@@ -286,7 +313,7 @@ function showPage(n) {
 }
 function fillStrip() {
   $('strip').replaceChildren(...reel.pages.map((p, i) => {
-    const b = document.createElement('button'); b.append(thumb(p, 152)); b.setAttribute('aria-label', `Page ${i + 1}`);
+    const b = document.createElement('button'); b.append(thumb(p, 152)); b.setAttribute('aria-label', `Picture ${i + 1}`);
     b.onclick = () => showPage(i); return b;
   }));
   showPage(now);
@@ -323,7 +350,7 @@ const recount = (list, n) => { reel.pages = list; now = n; if (reel.sound !== 'o
 function repage(list, n) {
   own(); const was = [reel.pages, now, reel.cues];
   undo.push(() => { recount(was[0], was[1]); reel.cues = was[2]; });
-  recount(list(reel.pages), n); fillStrip(); changed();
+  recount(list(reel.pages), n); fillStrip(); drawOptions(); changed();
 }
 $('add').onclick = () => repage((p) => [...p.slice(0, now + 1), page(), ...p.slice(now + 1)], now + 1);
 $('cut').onclick = () => repage((p) => p.filter((_, i) => i !== now), Math.max(0, now - 1));
@@ -347,6 +374,8 @@ function drawOptions() {
     wakeAudio(); own(); setSound(reel, k); drawOptions(); changed(0); if (!auto) $('play').click();
   });
   options($('looks'), [['colour', 'Colour'], ['ink', 'Black ink, like e-paper']], reel.look, (k) => { if (k === reel.look) return; own(); reel.look = k; drawOptions(); changed(0); });
+  $('spread').hidden = reel.pages.length <= LEAVES;
+  options($('spread'), [[true, 'All in one flick'], [false, 'Carries on each flick']], reel.whole, (k) => { own(); reel.whole = k; if (reel.sound !== 'own') setSound(reel, reel.sound); drawOptions(); changed(0); restart(); $('play').click(); });
   $('how').hidden = reel.sound !== 'own' || !reel.track.length;
   options($('how'), [[true, 'Plays like a song'], [false, 'Bends with your thumb']], reel.song, (k) => { own(); reel.song = k; drawOptions(); changed(0); if (!auto) $('play').click(); });
   $('songbar').hidden = !reel.source;
@@ -374,7 +403,7 @@ if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder && !window.clau
   $('rec').onclick = async () => {
     if (live) return live.stop();
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }), bits = [], rec = live = new MediaRecorder(mic), len = Math.max(1, reel.pages.length / PACE);
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }), bits = [], rec = live = new MediaRecorder(mic), len = 15;
       rec.ondataavailable = (e) => bits.push(e.data);
       rec.onstop = async () => { live = null; mic.getTracks().forEach((t) => t.stop()); $('rec').textContent = 'Record'; const t = await decodeAudio(await new Blob(bits).arrayBuffer(), 0, len); if (t) useSong(t); };
       rec.start(); $('rec').textContent = 'Stop recording'; setTimeout(() => rec.state === 'recording' && rec.stop(), len * 1000);

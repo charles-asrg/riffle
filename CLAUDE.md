@@ -26,6 +26,9 @@ seconds long.
 
 ## Rules
 
+- **Pages are not pictures.** The book has 24 pages (`LEAVES`); a reel has 2 to 72 pictures. `Glide` plays
+  the pictures between pages. In `app.js`, `reel.pages` holds pictures, for historical reasons.
+- **Test with a finger, not only the button.** `e2e.js` has a swipe test because the button hid a real bug.
 - **Twins.** `clock.js` and `page_clock.h`, `scrub.js` and `scrub.h`, `reel.js` and `reel.cpp` must
   behave the same. Change both sides and both tests, and update `docs/format.md` if the file changes.
 - **Old reels must still open.** People have saved some. Add header flags; do not move fields.

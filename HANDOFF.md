@@ -33,7 +33,8 @@ Reopen any of these with a reason. Write the new reason down here.
 - **Window pages first, e-paper pages later.** 24 bendable e-paper pages cost about $335 in displays.
   Real pages with the middle cut out, falling over one $26 colour screen, test the feeling for
   about $65. [Details](docs/hardware.md)
-- **24 pages.** A natural flick is about two seconds at twelve pages a second.
+- **24 pages, but up to 72 pictures.** The pages fall over one screen, so each can play several
+  pictures. That is smoother and longer without a thicker book. A flick still lasts about two seconds.
 - **Songs play at their own speed; sound effects bend with your thumb.** Bending a wedding song
   spoils it.
 - **Customers' videos and songs are never uploaded.** They go from phone to book. Fewer privacy
@@ -42,6 +43,9 @@ Reopen any of these with a reason. Write the new reason down here.
 ## We need to decide
 
 1. **Who is it for first?** The plan recommends weddings and family keepsakes, for adults.
+   Related: do we lead with **ready-made animations** or **people's own videos**? Presets always look
+   good and need no effort. Own videos are why someone would pay more. Our first tester leaned to presets,
+   but was seeing a bug at the time.
 2. **Who are the first ten testers,** and who asks them?
 3. **Who builds the gate 1 test rig,** and who pays for the parts?
 4. **Do we protect the idea?** The repo and site are public, so a clock may be running. See the patent

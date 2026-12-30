@@ -44,8 +44,9 @@ needs Playwright: `node studio/test/e2e.js http://localhost:8000/ build`.
 
 A link can open the studio on one of the built-in reels: `#whale`, `#wedding`, `#rocket`, `#runner`.
 
-A reel can be longer than the book. When the pages are lifted back for another flick, the story
-carries on from the picture that was showing.
+The book has 24 pages, but a reel can have up to 72 pictures, because the pages fall over one screen.
+Each page plays its share as it lands, so one flick can show a whole story smoothly. A reel can also
+carry on from flick to flick, one picture to a page.
 
 `PageClock` and `Scrub` exist twice, in JavaScript and C++, so the book on screen behaves like the
 book in your hand. If you change one, change the other: the tests compare them.

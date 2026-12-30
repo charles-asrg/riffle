@@ -88,14 +88,20 @@ static void testReel(std::vector<uint8_t> file) {
 static void testClock(const std::string& path) {
   std::ifstream in(path);
   CHECK(in.good());
-  PageClock c;
+  PageClock c(24);
   for (std::string line; std::getline(in, line);) {
     std::istringstream s(line);
     std::string op;
     int a = 0, b = 0, d = 0;
     if (!(s >> op) || op[0] == '#') continue;
     s >> a >> b >> d;
-    if (op == "set") { c.set(a, b); continue; }
+    if (op == "set") { c.set(a, b, d); continue; }
+    if (op == "glide") {
+      int want = -1;
+      s >> want;
+      CHECK(Glide(a, b, 5000000, 200000).at(5000000 + d * 2000) == want);
+      continue;
+    }
     if (op == "move") c.move(a);
     if (op == "rewind") CHECK(c.rewind() == bool(a));
     CHECK(c.position() == b && c.frame() == d);
@@ -170,6 +176,13 @@ static void testScrub(const std::vector<uint8_t>& file) {
   s.jump(2);
   s.render(out, 8);
   CHECK(out[0] == -100 && out[4] == -500 && out[5] == 0);
+
+  // A page that carries several pictures sets off the cues of all of them.
+  s.load(&r);
+  s.page(2 + 3, .1f);  // from picture 0, past the cues on 2 and 3 (which is 0 again)
+  s.jump(5);
+  s.render(out, 8);
+  CHECK(out[0] == -100 * 2 + 1 && out[4] == -500 * 2);
 
   // A song keeps its own speed however fast the pages go, and carries on after a stop.
   auto asSong = file;

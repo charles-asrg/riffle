@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decode, encode, from565, pickPalette, toIndexes, toInk } from '../js/reel.js';
-import { PageClock } from '../js/clock.js';
+import { Glide, PageClock } from '../js/clock.js';
 import { Scrub } from '../js/scrub.js';
 import { fixture } from './write_fixture.mjs';
 
 test('a reel survives the trip to a file and back', () => {
   for (const bits of [4, 1]) {
-    const reel = { ...fixture(), bits, song: bits === 1 };
+    const reel = { ...fixture(), bits, song: bits === 1, whole: bits === 4 };
     if (bits === 1) reel.frames = reel.frames.map((f) => f.map((p) => p & 1));
     const back = decode(encode(reel));
-    for (const k of ['title', 'width', 'height', 'bits', 'ends', 'song', 'rate', 'palette', 'frames', 'track', 'clips', 'cues'])
+    for (const k of ['title', 'width', 'height', 'bits', 'ends', 'song', 'whole', 'rate', 'palette', 'frames', 'track', 'clips', 'cues'])
       assert.deepEqual(back[k], reel[k], k);
   }
 });
@@ -31,10 +31,11 @@ test('damaged files are refused', () => {
 });
 
 test('the page clock matches the firmware', () => {
-  let c = new PageClock(1, false);
+  let c = new PageClock(1, false, false);
   for (const line of readFileSync(new URL('../../firmware/test/clock_trace.txt', import.meta.url), 'utf8').split('\n')) {
-    const [op, ...n] = line.split(' '), [a, b, d] = n.map(Number);
-    if (op === 'set') { c = new PageClock(a, !!b); continue; }
+    const [op, ...n] = line.split(' '), [a, b, d, want] = n.map(Number);
+    if (op === 'set') { c = new PageClock(a, !!b, !!d); continue; }
+    if (op === 'glide') { assert.equal(new Glide(a, b, 5000, 200).at(5000 + d * 2), want, line); continue; }
     if (op === 'move') c.move(a);
     else if (op === 'rewind') assert.equal(c.rewind(), !!a, line);
     else continue;
@@ -53,6 +54,8 @@ test('sound follows the pages', () => {
   assert.equal(at(500), 1500);
   s.jump(1); s.page(2, 0.1); s.jump(2); s.render(out);
   assert.deepEqual([at(0), at(4), at(5)], [-100, -500, 0]);
+  s.load(fixture()); s.page(5, 0.1); s.jump(5); s.render(out);
+  assert.deepEqual([at(0), at(4)], [-199, -1000], 'cues on pictures in between');
 });
 
 test('a song keeps its own speed and carries on after a stop', () => {

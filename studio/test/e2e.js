@@ -34,7 +34,7 @@ function song(seconds) {
 // Each part has its own browser profile, so they run side by side.
 const parts = {
   async 'turning pages'(p) {
-    eq(await where(p), 'Page 12 of 24');
+    eq(await where(p), 'Picture 12 of 24');
     const b = await p.locator('#book').boundingBox(), y = b.y + b.height / 2;
     await p.mouse.move(b.x + 100, y); await p.mouse.down();
     await p.mouse.move(b.x + 190, y, { steps: 20 }); const ahead = await pageNo(p);
@@ -50,19 +50,39 @@ const parts = {
     const k = await pageNo(p); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500);
     eq(await pageNo(p), (k % 24) + 1);
   },
-  async 'a reel longer than the book, with an ending'(p) {
-    await press(p, 3);
-    await p.waitForFunction(() => document.getElementById('where').textContent === 'Page 48 of 48', null, { timeout: 15000 });
-    await p.waitForFunction(() => document.getElementById('play').textContent === 'Flick', null, { timeout: 5000 });
-    eq(await where(p), 'Page 1 of 48');
+  // Found by our first tester: a thumb flick jumped back to the start, and the ending never showed.
+  async 'a thumb flick tells the whole story and rests on the ending'(p) {
+    await press(p, 2); await p.waitForFunction(() => document.getElementById('play').textContent === 'Flick'); eq(await where(p), 'Picture 48 of 48');
+    const b = await p.locator('#book').boundingBox(), y = b.y + b.height / 2, touch = await p.context().newCDPSession(p);
+    const swipe = async () => {
+      const at = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] });
+      await at('touchStart', b.x + 60); for (let i = 1; i <= 10; i++) { await at('touchMove', b.x + 60 + i * 20); await p.waitForTimeout(12); } await at('touchEnd');
+    };
+    await p.evaluate(() => { window.seen = new Set(); const el = document.getElementById('where'); new MutationObserver(() => seen.add(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); });
+    for (let i = 0; i < 3; i++) {
+      await p.evaluate(() => seen.clear()); await swipe(); await p.waitForTimeout(3200);
+      eq(await where(p), 'Picture 48 of 48', `after flick ${i + 1}`);
+      const seen = await p.evaluate(() => [...window.seen].map((t) => +t.match(/\d+/)[0]));
+      assert.ok(seen.includes(1) && Math.min(...seen.slice(1)) < 10 && seen.length > 15, `flick ${i + 1} showed ${seen}`);
+      assert.deepEqual(seen, [...seen].sort((m, n) => m - n), 'never goes back part way');
+    }
+    await p.click('#spread button:nth-child(2)'); await p.click('#play'); await p.waitForTimeout(300); // carry on instead
+    await p.locator('#book').scrollIntoViewIfNeeded(); await press(p, 5); await p.click('#play');
+    eq(await p.inputValue('#title'), 'My wedding');
+  },
+  async 'the other reels'(p) {
+    await press(p, 3); await p.waitForFunction(() => document.getElementById('play').textContent === 'Flick'); eq(await where(p), 'Picture 48 of 48');
     await save(p, 'rocket.riffle'); await press(p, 4); await save(p, 'hurdle.riffle');
+    await p.waitForTimeout(3200); eq(await p.textContent('#play'), 'Stop', 'a looping reel keeps going');
   },
   async 'drawing and keeping'(p) {
     const ink = () => p.evaluate(() => document.getElementById('draw').getContext('2d').getImageData(60, 40, 1, 1).data[0]);
     await p.click('#blank'); await p.waitForTimeout(500); eq(await ink(), 255);
-    await p.locator('#draw').scrollIntoViewIfNeeded(); const e = await p.locator('#draw').boundingBox();
-    const at = (x, y) => [e.x + (x / 320) * e.width, e.y + (y / 240) * e.height];
-    const stroke = async () => { await p.mouse.move(...at(30, 40)); await p.mouse.down(); await p.mouse.move(...at(200, 40), { steps: 5 }); await p.mouse.up(); };
+    const stroke = async () => {
+      await p.locator('#draw').scrollIntoViewIfNeeded(); const e = await p.locator('#draw').boundingBox();
+      const at = (x, y) => [e.x + (x / 320) * e.width, e.y + (y / 240) * e.height];
+      await p.mouse.move(...at(30, 40)); await p.mouse.down(); await p.mouse.move(...at(200, 40), { steps: 5 }); await p.mouse.up();
+    };
     await stroke(); assert.ok(await ink() < 60);
     await p.click('#undo'); eq(await ink(), 255); await stroke();
     await p.click('#next'); eq(await ink(), 255); await p.click('#copy'); assert.ok(await ink() < 60);
@@ -98,9 +118,13 @@ const parts = {
   async 'video with its own sound'(p) {
     if (!video) return;
     await p.setInputFiles('#pick', video); await p.waitForFunction(() => !document.getElementById('useclip').disabled);
-    await p.click('#flicks button:nth-child(2)'); await p.click('#useclip');
+    await p.click('#lengths button:nth-child(2)'); await p.click('#useclip');
     await p.waitForFunction(() => !document.getElementById('clip').open, null, { timeout: 40000 }); await p.waitForTimeout(500);
-    assert.match(await where(p), /of 36$/); // the clip is 3 seconds long
+    assert.match(await where(p), /of 54$/); // 18 a second from a clip 3 seconds long
+    await p.setInputFiles('#pick', video); await p.waitForFunction(() => !document.getElementById('useclip').disabled);
+    await p.click('#lengths button:nth-child(2)'); await p.click('#ways button:nth-child(2)'); await p.click('#useclip');
+    await p.waitForFunction(() => /^Flick \d of 2, picture \d+ of 36$/.test(document.getElementById('where').textContent));
+    await p.waitForFunction(() => /^Flick 2 of 2, picture 36/.test(document.getElementById('where').textContent)); await p.waitForTimeout(500);
     eq(await p.textContent('#sounds [aria-pressed=true]'), 'Its own sound');
     await save(p, 'video.riffle');
   },
@@ -109,7 +133,7 @@ const parts = {
 (async () => {
   const browser = await chromium.launch(); let bad = 0;
   await Promise.all(Object.entries(parts).map(async ([name, run]) => {
-    const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })).newPage(), errors = [];
+    const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true })).newPage(), errors = [];
     p.on('pageerror', (e) => errors.push(e.message)); await p.addInitScript(listen); p.setDefaultTimeout(10000);
     try {
       await p.goto(url); await p.waitForSelector('#reels button'); await p.waitForTimeout(400);

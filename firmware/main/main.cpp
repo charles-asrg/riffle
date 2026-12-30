@@ -2,7 +2,6 @@
 //
 //   sensors -> LeafCounter -> PageClock -> screen (this picture) and speaker (this moment)
 #include <algorithm>
-#include <atomic>
 
 #include "driver/gpio.h"
 #include "esp_log.h"
@@ -34,7 +33,7 @@ QueueHandle_t events;
 riffle::Reel reel;          // guarded by reelLock where the screen task can see it
 store::Mapped mapped;
 SemaphoreHandle_t reelLock;
-std::atomic<int> showing{0};
+riffle::Glide glide;        // guarded by reelLock
 TaskHandle_t screenTask;
 
 constexpr gpio_num_t kHome = static_cast<gpio_num_t>(CONFIG_RIFFLE_SENSE_HOME);
@@ -66,20 +65,33 @@ bool isHome() {
 #endif
 }
 
-// Always draws the newest picture. If pages fall faster than the screen can draw, it skips.
+// Plays the pictures of the page that just fell, then waits for the next page. It always
+// draws the picture that is due now, so if the screen cannot keep up it skips some.
 void runScreen(void*) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    xSemaphoreTake(reelLock, portMAX_DELAY);
-    screen::draw(reel, std::min<int>(showing, reel.frames - 1));
-    xSemaphoreGive(reelLock);
+    for (int drawn = -1;;) {
+      xSemaphoreTake(reelLock, portMAX_DELAY);
+      const int due = glide.at(esp_timer_get_time());
+      const bool last = due == glide.end();
+      if (due != drawn) screen::draw(reel, due % reel.frames);
+      xSemaphoreGive(reelLock);
+      drawn = due;
+      if (last) break;
+      vTaskDelay(pdMS_TO_TICKS(2));
+    }
   }
 }
 
-void show(int frame) {
-  showing = frame;
+// Waits at most one picture (about 31 ms) for the screen. Sensor times are taken in the
+// interrupt, so a wait here never upsets the page count.
+void show(int from, int to, int64_t length) {
+  xSemaphoreTake(reelLock, portMAX_DELAY);
+  glide = riffle::Glide(from, to, esp_timer_get_time(), length);
+  xSemaphoreGive(reelLock);
   xTaskNotifyGive(screenTask);
 }
+void show(int picture) { show(picture, picture, 0); }
 
 // Slot -1 is the reel built in to the firmware.
 bool loadReel(int slot) {
@@ -96,7 +108,7 @@ bool loadReel(int slot) {
   xSemaphoreTake(reelLock, portMAX_DELAY);
   reel = next;
   speaker::load(&reel);
-  showing = 0;
+  glide = {};
   xSemaphoreGive(reelLock);
   store::unmap(mapped);
   mapped = m;
@@ -123,8 +135,8 @@ extern "C" void app_main() {
   xTaskCreatePinnedToCore(runScreen, "screen", 4096, nullptr, 5, &screenTask, 0);
 
   riffle::LeafCounter leaves(CONFIG_RIFFLE_LEAVES);
-  riffle::PageClock clock;
-  clock.set(reel.frames, reel.ends);
+  riffle::PageClock clock(CONFIG_RIFFLE_LEAVES);
+  clock.set(reel.frames, reel.ends, reel.whole);
   show(0);
 
   ESP_ERROR_CHECK(gpio_install_isr_service(0));
@@ -157,7 +169,7 @@ extern "C" void app_main() {
           clock.move(leaves.finished());
           if (clock.rewind()) speaker::jump(0);
           else speaker::jump(clock.position());
-          show(clock.frame());
+          show(clock.position());
           moved = false;
         }
         break;
@@ -168,18 +180,19 @@ extern "C" void app_main() {
         break;
       case Kind::NewReel:
         if (loadReel(e.slot)) {
-          clock.set(reel.frames, reel.ends);
+          clock.set(reel.frames, reel.ends, reel.whole);
           clock.move(leaves.count());
           speaker::jump(clock.position());
-          show(clock.frame());
+          show(clock.position());
         }
         break;
     }
     if (moved) {
+      const int from = clock.position();
       clock.move(leaves.count());
       speaker::page(clock.position(), (e.t - lastPage) * 1e-6f);
+      show(from, clock.position(), e.t - lastPage);
       lastPage = e.t;
-      show(clock.frame());
       ESP_LOGD(TAG, "page %d", leaves.count());
     }
   }

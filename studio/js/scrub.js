@@ -17,10 +17,11 @@ export class Scrub {
     this.reel = reel;
     this.perPage = reel.track.length / reel.frames.length;
     this.voices = [];
-    this.head = this.target = this.speed = this.gain = this.left = 0;
+    this.head = this.target = this.speed = this.gain = this.left = this.last = 0;
   }
 
   jump(position) {
+    this.last = position;
     if (this.reel.song) return; // a song does not care which page it is
     this.head = this.target = position * this.perPage;
     this.speed = 0; this.gain = 0;
@@ -33,11 +34,13 @@ export class Scrub {
     this.target = position * this.perPage;
     const s = (this.target - this.head) / (t * this.reel.rate);
     this.speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, s));
-    const frame = position % this.reel.frames.length;
-    for (const c of this.reel.cues) if (c.frame === frame) {
-      if (this.voices.length === 4) this.voices.shift();
-      this.voices.push({ pcm: this.reel.clips[c.clip], at: 0 });
-    }
+    // One page can carry several pictures, and any of them may have a cue.
+    let p = position > this.last ? Math.max(this.last + 1, position - 15) : position;
+    for (this.last = position; p <= position; p++)
+      for (const c of this.reel.cues) if (c.frame === p % this.reel.frames.length) {
+        if (this.voices.length === 4) this.voices.shift();
+        this.voices.push({ pcm: this.reel.clips[c.clip], at: 0 });
+      }
   }
 
   /** Fill `out` with samples from -1 to 1 at the reel's own rate. */

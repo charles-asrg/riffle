@@ -97,7 +97,12 @@ export const SOUNDS = {
   footsteps: ['Footsteps', footsteps],
   ratchet: ['Clicks', ratchet],
 };
-export const makeSound = (key, frames) => ({ track: new Int16Array(0), clips: [], cues: [], song: false, ...SOUNDS[key][1](frames) });
+/** `pages` is how many pages it takes to play the reel through, which sets how long a track is. */
+export const makeSound = (key, frames, pages) => {
+  const s = { track: new Int16Array(0), clips: [], cues: [], song: false, ...SOUNDS[key][1](pages) };
+  s.cues = s.cues.map((c) => ({ ...c, frame: Math.min(frames - 1, Math.round((c.frame * frames) / pages)) }));
+  return s;
+};
 
 /** Any audio file the browser can play -> 16 kHz mono. Null if there is no sound in it. */
 export async function decodeAudio(buffer, from = 0, seconds = 600) {
