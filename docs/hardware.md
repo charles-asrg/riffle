@@ -69,10 +69,11 @@ different and will not work with these pins.
 
 ## Earlier patents to read
 
-A quick search found these. It was not a legal search, and nobody has checked whether they are
-still in force. Talk to a patent attorney before selling anything.
+A quick search found these. It was not a legal search. Talk to a patent attorney before selling
+anything.
 
-- [US6525706, Electronic picture book](https://patents.google.com/patent/US6525706): a book with
+- [US6525706, Electronic picture book](https://patents.google.com/patent/US6525706B1/en): a book with
   real pages that senses the open page and plays a matching animation and sound. The closest one.
+  Google Patents lists it as **expired**, for unpaid fees in 2011. Confirm that with the patent office.
 - [US6943773, Page flicking mechanism](https://patents.google.com/patent/US6943773): bending part
-  of a device to flick through pages on a screen.
+  of a device to flick through pages on a screen. We could not confirm whether it is still in force.

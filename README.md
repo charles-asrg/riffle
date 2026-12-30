@@ -7,6 +7,9 @@ its own speed while the pages turn and picks up where it left off.
 
 ![The book in the studio, part way through the whale reel](docs/book.png)
 
+**New here? Start with [HANDOFF.md](HANDOFF.md).** The plan to get from here to a product you can
+buy is in [docs/production.md](docs/production.md).
+
 ## What works today
 
 | Part | State |
