@@ -1,4 +1,4 @@
-import { MAX_BYTES, INK_PALETTE, RATE, decode, encode, from565, pickPalette, toIndexes, toInk } from './reel.js';
+import { HEADER, MAX_BYTES, INK_PALETTE, RATE, decode, encode, frameBytes, from565, pickPalette, toIndexes, toInk } from './reel.js';
 import { LEAVES, PageClock } from './clock.js';
 import { Scrub } from './scrub.js';
 import { SAMPLES, W, H } from './samples.js';
@@ -12,7 +12,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Reels ---------------------------------------------------------------------
 // {id, title, pages: canvas[], look: 'colour'|'ink', grain, ends, sound: key|'own',
-//  track, clips, cues, mine, built: {palette, frames}, shown: canvas[]}
+//  track, clips, cues, song, source: the whole song it was cut from, from: seconds, mine, built: {palette, frames}, shown: canvas[]}
 
 const reels = [];
 let reel;
@@ -21,6 +21,7 @@ const pixels = (cv) => cv.getContext('2d', { willReadFrequently: true }).getImag
 
 /** Work out exactly what the book will show, so the screen never promises more. */
 function build(r) {
+  cutSong(r);
   const raw = r.pages.map(pixels), ink = r.look === 'ink';
   const palette = ink ? INK_PALETTE : pickPalette(raw);
   const frames = raw.map((p) => (ink ? toInk(p, W, H) : toIndexes(p, W, H, palette, r.grain ? 1 : 0)));
@@ -36,13 +37,23 @@ function paintIndexes(ix, palette) {
   c.putImageData(img, 0, 0);
   return cv;
 }
-const setSound = (r, key) => { r.sound = key; Object.assign(r, makeSound(key, r.pages.length)); };
+const bitsOf = (r) => (r.look === 'ink' ? 1 : 4);
+/** Take as much of the chosen song as fits beside the pictures, up to a minute. */
+function cutSong(r) {
+  if (!r.source) return;
+  const room = (MAX_BYTES - HEADER - 64 - r.pages.length * frameBytes(W, H, bitsOf(r))) / 2;
+  const n = r.song ? Math.min(room, 60 * RATE) : (r.pages.length / PACE) * RATE, at = Math.floor(r.from * RATE);
+  r.track = r.source.slice(at, at + Math.max(0, Math.floor(n)));
+  const fade = Math.min(RATE / 4, r.track.length / 2); // so it does not click where it loops
+  if (r.song) for (let i = 0; i < fade; i++) { r.track[i] *= i / fade; r.track[r.track.length - 1 - i] *= i / fade; }
+}
+const setSound = (r, key) => { r.sound = key; r.source = null; Object.assign(r, makeSound(key, r.pages.length)); };
 const forFile = (r) => ({
-  title: r.title, width: W, height: H, bits: r.look === 'ink' ? 1 : 4, ends: r.ends, rate: RATE,
+  title: r.title, width: W, height: H, bits: bitsOf(r), ends: r.ends, song: r.song, rate: RATE,
   palette: r.built.palette, frames: r.built.frames, track: r.track, clips: r.clips, cues: r.cues,
 });
 function addReel(r) {
-  const full = { id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), look: 'colour', ends: false, track: new Int16Array(0), clips: [], cues: [], sound: 'none', mine: true, ...r };
+  const full = { id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), look: 'colour', ends: false, song: false, track: new Int16Array(0), clips: [], cues: [], sound: 'none', mine: true, ...r };
   if (full.sound !== 'own') setSound(full, full.sound);
   build(full); reels.push(full);
   return full;
@@ -52,7 +63,7 @@ function fromFile(bytes, extra = {}) {
   const f = decode(bytes);
   const pages = f.frames.map((ix) => { const pic = paintIndexes(ix, f.palette); return page((c) => cover(c, pic, f.width, f.height)); });
   if (f.width !== W || f.height !== H) throw new Error(`That reel is ${f.width} by ${f.height}. This book takes ${W} by ${H}.`);
-  return { title: f.title, pages, look: f.bits === 1 ? 'ink' : 'colour', ends: f.ends, sound: 'own', track: f.track, clips: f.clips, cues: f.cues, ...extra };
+  return { title: f.title, pages, look: f.bits === 1 ? 'ink' : 'colour', ends: f.ends, song: f.song, sound: 'own', track: f.track, clips: f.clips, cues: f.cues, ...extra };
 }
 
 // ---- Your reels are kept in this browser ------------------------------------------
@@ -187,16 +198,18 @@ function drawShelf() {
   }));
 }
 function restart() { clock.set(reel.pages.length, reel.ends); leaf = reach = 0; stop(); scrub.load(forFile(reel)); book.still(reel.shown[0], 0); where(); }
-function open(r) {
+/** Come back to this reel next time. */
+function bookmark() { try { localStorage.setItem('riffle-reel', reel.id); } catch { /* private window */ } }
+function open(r, starting = false) {
   reel = r; now = Math.min(now, r.pages.length - 1); undo.length = 0;
   restart(); drawShelf(); showPage(0); fillStrip(); drawOptions(); weigh();
-  try { localStorage.setItem('riffle-reel', r.id); } catch { /* private window */ }
+  if (!starting) bookmark();
 }
 /** Changing one of the reels that came with the book makes a copy of your own. */
 function own() {
   if (reel.mine) return;
   const copy = { ...reel, id: crypto.randomUUID?.() ?? String(Date.now()), title: `My ${reel.title.toLowerCase()}`, mine: true, pages: reel.pages.map((p) => page((c) => c.drawImage(p, 0, 0))) };
-  reels.push(copy); reel = copy; drawShelf(); drawOptions();
+  reels.push(copy); reel = copy; drawShelf(); drawOptions(); bookmark();
 }
 let pending = 0;
 function changed(wait = 250) {
@@ -334,13 +347,26 @@ function drawOptions() {
     wakeAudio(); own(); setSound(reel, k); drawOptions(); changed(0); if (!auto) $('play').click();
   });
   options($('looks'), [['colour', 'Colour'], ['ink', 'Black ink, like e-paper']], reel.look, (k) => { if (k === reel.look) return; own(); reel.look = k; drawOptions(); changed(0); });
+  $('how').hidden = reel.sound !== 'own' || !reel.track.length;
+  options($('how'), [[true, 'Plays like a song'], [false, 'Bends with your thumb']], reel.song, (k) => { own(); reel.song = k; drawOptions(); changed(0); if (!auto) $('play').click(); });
+  $('songbar').hidden = !reel.source;
+  if (reel.source) { $('songfrom').max = Math.max(0, Math.floor(reel.source.length / RATE - 2)); $('songfrom').value = reel.from; $('songat').textContent = clockTime(reel.from); }
+  $('hint').textContent = reel.song ? 'Drag across the pages. The song plays while they turn.' : 'Drag across the pages. The sound goes as fast as you do.';
   $('title').value = reel.title; $('ends').checked = reel.ends; $('forget').hidden = !reel.mine;
 }
-function useTrack(track) { own(); Object.assign(reel, { sound: 'own', track, clips: [], cues: [] }); drawOptions(); changed(0); }
+const clockTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function useSong(source) {
+  own(); Object.assign(reel, { sound: 'own', source, from: 0, song: true, clips: [], cues: [] });
+  cutSong(reel); drawOptions(); changed(0); if (!auto) $('play').click();
+}
+$('songfrom').oninput = () => { $('songat').textContent = clockTime(+$('songfrom').value); };
+$('songfrom').onchange = () => { reel.from = +$('songfrom').value; changed(0); if (!auto) $('play').click(); };
 $('audio').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const t = await decodeAudio(await f.arrayBuffer(), 0, Math.max(1, reel.pages.length / PACE));
-  if (t) useTrack(t); else say('That sound could not be opened. Try an MP3 or WAV.');
+  wakeAudio(); $('songbar').hidden = false; $('songfits').textContent = 'Opening the song';
+  const t = await decodeAudio(await f.arrayBuffer());
+  if (t) return useSong(t);
+  drawOptions(); $('songbar').hidden = false; $('songfits').textContent = 'That file could not be opened. Try an MP3, M4A or WAV. Songs downloaded inside a streaming app are locked.';
 };
 // A published artifact cannot use the microphone, so only offer it elsewhere.
 if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder && !window.claude) {
@@ -350,7 +376,7 @@ if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder && !window.clau
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true }), bits = [], rec = live = new MediaRecorder(mic), len = Math.max(1, reel.pages.length / PACE);
       rec.ondataavailable = (e) => bits.push(e.data);
-      rec.onstop = async () => { live = null; mic.getTracks().forEach((t) => t.stop()); $('rec').textContent = 'Record'; const t = await decodeAudio(await new Blob(bits).arrayBuffer(), 0, len); if (t) useTrack(t); };
+      rec.onstop = async () => { live = null; mic.getTracks().forEach((t) => t.stop()); $('rec').textContent = 'Record'; const t = await decodeAudio(await new Blob(bits).arrayBuffer(), 0, len); if (t) useSong(t); };
       rec.start(); $('rec').textContent = 'Stop recording'; setTimeout(() => rec.state === 'recording' && rec.stop(), len * 1000);
     } catch { say('The microphone is not available.'); }
   };
@@ -363,6 +389,7 @@ function weigh() {
   const n = encode(forFile(reel)).length, big = n > MAX_BYTES;
   $('size').textContent = `${(n / 1048576).toFixed(1)} MB of the 3 MB the book can hold.${big ? ' Remove some pages or switch to black ink.' : ''}`;
   $('save').disabled = big;
+  if (reel.source) $('songfits').textContent = reel.song ? `${clockTime(reel.track.length / RATE)} of it fits in the book beside these pages.` : '';
 }
 $('save').onclick = async () => {
   clearTimeout(pending); build(reel); if (reel.mine) remember(reel);
@@ -387,8 +414,10 @@ $('forget').onclick = () => {
 // ---- Begin -------------------------------------------------------------------------
 let last; // read before the first open() writes over it
 try { last = localStorage.getItem('riffle-reel'); } catch { /* private window */ }
-for (const s of SAMPLES) addReel({ ...s, mine: false, pages: Array.from({ length: s.pages }, (_, i) => page((c) => s.draw(c, i, s.pages))) });
-drawPens(); open(reels[0]);
+for (const s of SAMPLES) addReel({ ...s, song: false, mine: false, pages: Array.from({ length: s.pages }, (_, i) => page((c) => s.draw(c, i, s.pages))) });
+const asked = () => reels.find((r) => r.id === location.hash.slice(1)); // a link can open on one reel: #wedding
+drawPens(); open(asked() ?? reels[0], true);
+addEventListener('hashchange', () => { const r = asked(); if (r && r !== reel) open(r); });
 if (calm) { reach = 11; } else { reach = 6; auto = intro = true; speed = 8; $('play').textContent = 'Stop'; }
 requestAnimationFrame(tick);
 (async () => {
@@ -397,5 +426,5 @@ requestAnimationFrame(tick);
     try { addReel(fromFile(v.bytes, { id: v.id, grain: v.grain, made: v.made, sound: v.sound })); } catch { /* skip a damaged one */ }
   });
   if (keys.length) drawShelf();
-  const r = reels.find((x) => x.id === last); if (r?.mine && reel === reels[0]) open(r);
+  const r = reels.find((x) => x.id === last); if (r?.mine && reel === reels[0] && !asked()) open(r);
 })();

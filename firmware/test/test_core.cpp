@@ -170,6 +170,26 @@ static void testScrub(const std::vector<uint8_t>& file) {
   s.jump(2);
   s.render(out, 8);
   CHECK(out[0] == -100 && out[4] == -500 && out[5] == 0);
+
+  // A song keeps its own speed however fast the pages go, and carries on after a stop.
+  auto asSong = file;
+  asSong[9] |= 2;
+  reseal(asSong);
+  CHECK(r.open(asSong.data(), asSong.size()) == nullptr && r.song);
+  for (float gap : {.01f, .3f}) {
+    s.load(&r);
+    s.page(1, gap);
+    s.render(out, 1000);
+    CHECK(out[500] == 500 && out[999] == 999);
+  }
+  s.jump(0);  // lifting the pages back does not disturb it
+  s.render(out, 100);
+  CHECK(out[50] == 1050);
+  s.render(out, 16000);
+  CHECK(s.silent() && out[15999] == 0);
+  s.page(2, .1f);
+  s.render(out, 400);
+  CHECK(out[399] != 399 && out[300] == out[299] + 1);
 }
 
 static std::vector<uint8_t> readFile(const char* path) {
@@ -185,8 +205,8 @@ static int check(int n, char** paths) {
     const char* why = r.open(f.data(), f.size());
     printf("%s: %s", paths[i], why ? why : "good");
     if (!why)
-      printf(", \"%s\", %d pages, %dx%d, %d-bit, %.1f s track, %d cues", r.title, r.frames, r.width, r.height,
-             r.bits, double(r.track.samples) / r.rate, r.cueCount);
+      printf(", \"%s\", %d pages, %dx%d, %d-bit, %.1f s %s, %d cues", r.title, r.frames, r.width, r.height,
+             r.bits, double(r.track.samples) / r.rate, r.song ? "song" : "track", r.cueCount);
     puts("");
     failed += why != nullptr;
   }

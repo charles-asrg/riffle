@@ -21,7 +21,7 @@ class Reel {
 
   uint16_t width = 0, height = 0, frames = 0;
   uint8_t bits = 0;
-  bool ends = false;
+  bool ends = false, song = false;
   uint32_t rate = 16000;
   uint16_t palette[16] = {};
   const char* title = "";

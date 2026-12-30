@@ -59,18 +59,48 @@ const ratchet = (n) => {
     cues: Array.from({ length: n }, (_, i) => ({ frame: i, clip: 0 })) };
 };
 
+// Wagner's Bridal Chorus (1850, long out of copyright), arranged here for music box and organ.
+// Pairs of note and beats, in half steps above C.
+const BRIDE = [-5, 1, 0, 0.75, 0, 0.25, 0, 2, -5, 1, 2, 0.75, -1, 0.25, 0, 2,
+  -5, 1, 0, 0.75, 5, 0.25, 5, 1, 4, 0.5, 2, 0.5, 0, 1, -1, 0.75, 0, 0.25, 2, 2,
+  -5, 1, 0, 0.75, 0, 0.25, 0, 2, -5, 1, 2, 0.75, -1, 0.25, 0, 2,
+  -5, 1, 0, 0.75, 4, 0.25, 7, 1, 4, 0.5, 0, 0.5, -3, 1, 2, 0.75, 4, 0.25, 0, 2];
+const CHORDS = 'C C G C C F C G C C G C C C G C'.split(' '); // one for every two beats
+const bridal = () => {
+  const beat = 60 / 88, hz = (n) => 261.63 * 2 ** (n / 12), notes = [];
+  for (let i = 0, t = 0; i < BRIDE.length; t += BRIDE[i + 1] * beat, i += 2) notes.push([t, hz(BRIDE[i] + 12)]);
+  const triad = { C: [-12, 4, 7], F: [-7, 5, 9], G: [-17, 2, 7] }, phase = [0, 0, 0], now = [0, 0, 0];
+  let next = 0;
+  return { song: true, track: pcm(32 * beat, (t, p) => {
+    while (next < notes.length && notes[next][0] <= t) next++;
+    let s = 0;
+    for (let k = Math.max(0, next - 5); k < next; k++) {
+      const q = t - notes[k][0], w = tau * notes[k][1] * q;
+      s += (Math.sin(w) + 0.3 * Math.sin(w * 2) * Math.exp(-q * 3) + 0.2 * Math.sin(w * 4.02) * Math.exp(-q * 12)) * Math.exp(-q * 2.4) * Math.min(1, q * 400);
+    }
+    const chord = triad[CHORDS[Math.min(15, Math.floor(t / (2 * beat)))]];
+    let pad = 0;
+    chord.forEach((n, i) => {
+      now[i] = now[i] ? now[i] + (hz(n) - now[i]) * 0.002 : hz(n);
+      phase[i] += now[i] / RATE; pad += Math.sin(phase[i] * tau) + 0.25 * Math.sin(phase[i] * tau * 2);
+    });
+    return (s * 0.34 + pad * 0.085) * Math.min(1, t * 20, (1 - p) * 60);
+  }) };
+};
+
 export const SOUNDS = {
   none: ['Silent', () => ({})],
   musicBox: ['Music box', musicBox],
+  bridal: ['Wedding march', bridal],
   whale: ['Whale song', whale],
   engine: ['Rocket', engine],
   footsteps: ['Footsteps', footsteps],
   ratchet: ['Clicks', ratchet],
 };
-export const makeSound = (key, frames) => ({ track: new Int16Array(0), clips: [], cues: [], ...SOUNDS[key][1](frames) });
+export const makeSound = (key, frames) => ({ track: new Int16Array(0), clips: [], cues: [], song: false, ...SOUNDS[key][1](frames) });
 
 /** Any audio file the browser can play -> 16 kHz mono. Null if there is no sound in it. */
-export async function decodeAudio(buffer, from = 0, seconds = 6) {
+export async function decodeAudio(buffer, from = 0, seconds = 600) {
   const AC = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
   let audio;
   try { audio = await new AC(1, 1, 44100).decodeAudioData(buffer); } catch { return null; }

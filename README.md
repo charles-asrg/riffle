@@ -2,7 +2,8 @@
 
 A flipbook you hold in your hands, whose pages can become anything. Send it a new reel and the
 same paper-feeling book plays a different animation, with a different sound. The sound follows
-your thumb: flick faster and it plays faster, stop and it stops.
+your thumb: flick faster and it plays faster, stop and it stops. Or give it a song, which plays at
+its own speed while the pages turn and picks up where it left off.
 
 ![The book in the studio, part way through the whale reel](docs/book.png)
 
@@ -10,7 +11,7 @@ your thumb: flick faster and it plays faster, stop and it stops.
 
 | Part | State |
 |---|---|
-| **Studio** (`studio/`): flick the book on screen, draw pages, bring in video or photos, change the sound, save a reel | Works in the browser, tested |
+| **Studio** (`studio/`): flick the book on screen, draw pages, bring in video or photos, use your own song, save a reel | Works in the browser, tested |
 | **Reel file** (`docs/format.md`): one small file holding pictures and sound | Written by the studio, read by the firmware, tested on both sides |
 | **Firmware** (`firmware/`): counts real pages, shows the picture, plays the sound, takes new reels over Wi-Fi | Compiles for the ESP32-S3. **Not yet run on a board** |
 | **The object** (`docs/hardware.md`): pages, sensors, case | Planned, with parts and prices. **Not yet built** |
@@ -33,6 +34,8 @@ needs Playwright: `node studio/test/e2e.js http://localhost:8000/ build`.
  page falls ─► two edge sensors ─► LeafCounter ─► PageClock ─► screen: this picture
                and a magnet                          └───────► Scrub: this moment of sound
 ```
+
+A link can open the studio on one of the built-in reels: `#whale`, `#wedding`, `#rocket`, `#runner`.
 
 A reel can be longer than the book. When the pages are lifted back for another flick, the story
 carries on from the picture that was showing.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Riffle flipbook studio</title>
-<meta name="claude:search" content="A flipbook on screen that you flick with a finger, where the pictures and the sound can be changed. Drag across the pages to riffle them, and the sound speeds up and slows down with your hand. Draw page by page, bring in a video or photos, choose a sound, and save the reel as a file for a handheld book. Bright yellow page with a red book. Also known as a kineograph, flip book maker or animation studio.">
+<meta name="claude:search" content="A flipbook on screen that you flick with a finger, where the pictures and the sound can be changed. Drag across the pages to riffle them, and the sound speeds up and slows down with your hand. Draw page by page, bring in a video or photos, choose a sound or your own song, and save the reel as a file for a handheld book. Bright yellow page with a red book. Also known as a kineograph, flip book maker or animation studio.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Work+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -24,7 +24,7 @@
     <label class="speed">Slow <input id="speed" type="range" min="3" max="26" value="12" aria-label="Speed, pages a second"> Fast</label>
     <span id="where" class="where"></span>
   </div>
-  <p class="hint">Drag across the pages. The sound goes as fast as you do.</p>
+  <p id="hint" class="hint">Drag across the pages. The sound goes as fast as you do.</p>
 </section>
 
 <section class="band shelf" aria-labelledby="h-reels">
@@ -59,7 +59,9 @@
       </fieldset>
       <fieldset><legend>Sound</legend>
         <div id="sounds" class="row"></div>
-        <div class="row"><label class="btn">Use a sound file<input id="audio" type="file" accept="audio/*"></label><button id="rec" hidden>Record</button></div>
+        <div class="row"><label class="btn">Use your own song<input id="audio" type="file" accept="audio/*"></label><button id="rec" hidden>Record</button></div>
+        <div id="songbar" hidden><label class="field"><span>Start the song at <output id="songat">0:00</output></span><input id="songfrom" type="range" min="0" max="1" step="0.5" value="0"></label><p id="songfits" class="note"></p></div>
+        <div class="row" id="how" hidden></div>
       </fieldset>
       <fieldset><legend>Pages</legend>
         <label class="field">Name <input id="title" type="text" maxlength="40" autocomplete="off"></label>

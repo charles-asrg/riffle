@@ -22,6 +22,15 @@ const pageNo = async (p) => +(await where(p)).match(/\d+/)[0];
 const save = async (p, name) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]); await d.saveAs(path.join(out, name)); };
 const press = async (p, n) => { await p.click(`#reels button:nth-child(${n})`); };
 
+// A WAV file of a plain tone.
+function song(seconds) {
+  const n = seconds * 8000, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin(i * 0.3) * 12000, 44 + i * 2);
+  return b;
+}
+
 // Each part has its own browser profile, so they run side by side.
 const parts = {
   async 'turning pages'(p) {
@@ -42,11 +51,11 @@ const parts = {
     eq(await pageNo(p), (k % 24) + 1);
   },
   async 'a reel longer than the book, with an ending'(p) {
-    await press(p, 2);
+    await press(p, 3);
     await p.waitForFunction(() => document.getElementById('where').textContent === 'Page 48 of 48', null, { timeout: 15000 });
     await p.waitForFunction(() => document.getElementById('play').textContent === 'Flick', null, { timeout: 5000 });
     eq(await where(p), 'Page 1 of 48');
-    await save(p, 'rocket.riffle'); await press(p, 3); await save(p, 'hurdle.riffle');
+    await save(p, 'rocket.riffle'); await press(p, 4); await save(p, 'hurdle.riffle');
   },
   async 'drawing and keeping'(p) {
     const ink = () => p.evaluate(() => document.getElementById('draw').getContext('2d').getImageData(60, 40, 1, 1).data[0]);
@@ -59,15 +68,32 @@ const parts = {
     await p.click('#next'); eq(await ink(), 255); await p.click('#copy'); assert.ok(await ink() < 60);
     await p.click('#add'); eq(await p.textContent('#pageno'), '3 of 25');
     await p.fill('#title', 'Été 🐋'); await p.waitForTimeout(1200); await save(p, 'drawn.riffle');
-    await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#reels button').length === 4);
+    await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#reels button').length === 5);
     eq(await p.inputValue('#title'), 'Été 🐋'); assert.ok(await ink() < 60);
     await press(p, 1); await p.click('#looks button:nth-child(2)'); await p.waitForTimeout(600);
-    eq(await p.locator('#reels button').count(), 5, 'a built-in reel is copied, not changed');
+    eq(await p.locator('#reels button').count(), 6, 'a built-in reel is copied, not changed');
     eq(await p.inputValue('#title'), 'My whale'); assert.match(await p.textContent('#size'), /^0\.[23] MB/);
     await p.setInputFiles('#pick', path.join(out, 'drawn.riffle')); await p.waitForTimeout(500);
     eq(await p.inputValue('#title'), 'Été 🐋');
     await p.setInputFiles('#pick', { name: 'x.riffle', mimeType: '', buffer: Buffer.from('nope') }); await p.waitForTimeout(200);
     assert.match(await p.textContent('#note'), /Not a usable/);
+  },
+  async 'your own song on the wedding'(p) {
+    const loud = async () => { await p.evaluate(() => { heard.loud = 0; }); await p.waitForTimeout(200); return p.evaluate(() => heard.loud); };
+    await p.goto(url + '#wedding'); await p.reload(); await p.waitForSelector('#reels button'); await p.waitForTimeout(400);
+    eq(await p.inputValue('#title'), 'Wedding'); await save(p, 'wedding.riffle');
+    await p.setInputFiles('#audio', { name: 'song.wav', mimeType: 'audio/wav', buffer: song(90) });
+    await p.waitForFunction(() => /fits in the book/.test(document.getElementById('songfits').textContent));
+    eq(await p.inputValue('#title'), 'My wedding');
+    eq(await p.locator('#songfrom').getAttribute('max'), '88');
+    assert.ok(await loud() > 0.1); await p.click('#play'); await p.waitForTimeout(1200); eq(await loud(), 0, 'fades out when the pages stop');
+    await p.evaluate(() => { const s = document.getElementById('songfrom'); s.value = 60; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); });
+    await p.waitForTimeout(500); eq(await p.textContent('#songat'), '1:00');
+    assert.match(await p.textContent('#songfits'), /^0:30 of it/); await save(p, 'song.riffle');
+    await p.click('#how button:nth-child(2)'); await p.waitForTimeout(400); await save(p, 'bent.riffle');
+    await p.waitForTimeout(500); await p.goto(url); await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#reels button').length === 5);
+    eq(await p.inputValue('#title'), 'My wedding');
+    eq(await p.textContent('#how [aria-pressed=true]'), 'Bends with your thumb');
   },
   async 'video with its own sound'(p) {
     if (!video) return;
@@ -84,7 +110,7 @@ const parts = {
   const browser = await chromium.launch(); let bad = 0;
   await Promise.all(Object.entries(parts).map(async ([name, run]) => {
     const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })).newPage(), errors = [];
-    p.on('pageerror', (e) => errors.push(e.message)); await p.addInitScript(listen);
+    p.on('pageerror', (e) => errors.push(e.message)); await p.addInitScript(listen); p.setDefaultTimeout(10000);
     try {
       await p.goto(url); await p.waitForSelector('#reels button'); await p.waitForTimeout(400);
       await run(p);

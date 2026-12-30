@@ -8,10 +8,10 @@ import { fixture } from './write_fixture.mjs';
 
 test('a reel survives the trip to a file and back', () => {
   for (const bits of [4, 1]) {
-    const reel = { ...fixture(), bits };
+    const reel = { ...fixture(), bits, song: bits === 1 };
     if (bits === 1) reel.frames = reel.frames.map((f) => f.map((p) => p & 1));
     const back = decode(encode(reel));
-    for (const k of ['title', 'width', 'height', 'bits', 'ends', 'rate', 'palette', 'frames', 'track', 'clips', 'cues'])
+    for (const k of ['title', 'width', 'height', 'bits', 'ends', 'song', 'rate', 'palette', 'frames', 'track', 'clips', 'cues'])
       assert.deepEqual(back[k], reel[k], k);
   }
 });
@@ -53,6 +53,20 @@ test('sound follows the pages', () => {
   assert.equal(at(500), 1500);
   s.jump(1); s.page(2, 0.1); s.jump(2); s.render(out);
   assert.deepEqual([at(0), at(4), at(5)], [-100, -500, 0]);
+});
+
+test('a song keeps its own speed and carries on after a stop', () => {
+  const s = new Scrub(), out = new Float32Array(1000), at = (i) => Math.round(out[i] * 32768);
+  s.load({ ...fixture(), song: true });
+  s.page(1, 0.01); s.render(out);
+  assert.deepEqual([at(500), at(999)], [500, 999]);
+  s.jump(0); s.render(out);
+  assert.equal(at(50), 1050);
+  s.render(new Float32Array(16000)); s.render(out);
+  assert.equal(at(999), 0);
+  const stopped = s.head;
+  s.page(2, 0.1); s.render(out);
+  assert.equal(at(300), Math.floor(stopped) + 300);
 });
 
 test('colours are kept when there are few enough of them', () => {

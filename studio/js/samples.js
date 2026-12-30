@@ -1,4 +1,4 @@
-// The three reels that come with the book. Drawn in code, page by page.
+// The reels that come with the book. Drawn in code, page by page.
 export const W = 320, H = 240;
 const tau = Math.PI * 2, { sin, cos, PI, min, max } = Math;
 
@@ -141,8 +141,75 @@ function runner(c, i, n) {
   c.quadraticCurveTo(x - 12, y - 60 + 8 * sin(t * 2), x - 32, y - 50 + 9 * sin(t * 2 + 1.4)); c.stroke();
 }
 
+// She walks in, they take hands, and the picture moves in close.
+function wedding(c, i, n) {
+  const p = i / (n - 1), ease = (a, b) => { const x = min(1, max(0, (p - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const walk = ease(-0.12, 0.62), join = ease(0.56, 0.72), near = ease(0.62, 0.96);
+  const skin = ['#c98d66', '#e0ab84'], line = (w, col, pts) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(...pts[0]); if (pts.length === 3) c.quadraticCurveTo(...pts[1], ...pts[2]); else c.lineTo(...pts[1]); c.stroke(); };
+  c.fillStyle = '#f9cdb0'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(204, 138); c.scale(1 + near * 0.75, 1 + near * 0.75); c.translate(-204, -138 + near * 2);
+  dot(c, 92, 116, 38, '#fff0c9');
+  shape(c, '#8fb9a0', () => { c.moveTo(-20, H); c.lineTo(-20, 132); c.bezierCurveTo(60, 96, 120, 140, 180, 122); c.bezierCurveTo(240, 104, 290, 120, 360, 108); c.lineTo(360, H); });
+  shape(c, '#5f9379', () => { c.moveTo(-20, H); c.lineTo(-20, 166); c.bezierCurveTo(80, 146, 200, 168, 360, 150); c.lineTo(360, H); });
+  shape(c, '#fbf1e0', () => { c.moveTo(-20, 196); c.lineTo(360, 188); c.lineTo(360, 212); c.lineTo(-20, 224); });
+  // Arch, with flowers.
+  line(6, '#a9744f', [[172, 192], [172, 78]]); line(6, '#a9744f', [[288, 190], [288, 78]]);
+  line(6, '#a9744f', [[172, 80], [230, 14], [288, 80]]);
+  for (let k = 0; k < 34; k++) {
+    const q = k / 33, on = 0.5 - Math.abs(q - 0.5), x = (1 - q) ** 2 * 172 + 2 * q * (1 - q) * 230 + q * q * 288, y = (1 - q) ** 2 * 84 + 2 * q * (1 - q) * 14 + q * q * 84;
+    dot(c, x + (hash(k) - 0.5) * 16, y + (hash(k + 50) - 0.5) * 14, 4 + 5 * hash(k + 9) + on * 3, ['#e0596b', '#ffffff', '#f49bab', '#5f9379'][k % 4]);
+  }
+  // String lights.
+  line(1.5, '#a9744f', [[-20, 50], [80, 104], [172, 72]]);
+  for (let k = 0; k < 8; k++) { const q = k / 8; dot(c, (1 - q) ** 2 * -20 + 2 * q * (1 - q) * 80 + q * q * 172, (1 - q) ** 2 * 50 + 2 * q * (1 - q) * 104 + q * q * 72 + 4, 3.4, '#fff0c9'); }
+
+  // Groom, turned to her.
+  const gx = 238, sway = sin(p * 9) * 0.8;
+  c.fillStyle = '#26325c'; c.beginPath(); c.roundRect(gx - 11, 150, 9, 50, 3); c.roundRect(gx + 1, 150, 9, 49, 3); c.fill();
+  shape(c, '#26325c', () => { c.moveTo(gx - 13 + sway, 112); c.quadraticCurveTo(gx + sway, 105, gx + 13 + sway, 112); c.lineTo(gx + 13, 164); c.lineTo(gx - 13, 164); });
+  shape(c, '#ffffff', () => { c.moveTo(gx - 10 + sway, 109); c.lineTo(gx - 1 + sway, 109); c.lineTo(gx - 8 + sway, 128); });
+  dot(c, gx + 5, 122, 3.4, '#e0596b');
+  c.fillStyle = skin[0]; c.fillRect(gx - 5 + sway, 98, 8, 12); dot(c, gx - 1 + sway, 92, 11.5, skin[0]);
+  shape(c, '#3a2a2c', () => { c.moveTo(gx - 11 + sway, 88); c.bezierCurveTo(gx - 10 + sway, 74, gx + 14 + sway, 74, gx + 12 + sway, 96); c.quadraticCurveTo(gx + 7 + sway, 92, gx + 5 + sway, 85); c.quadraticCurveTo(gx - 4 + sway, 88, gx - 11 + sway, 85); });
+  line(1.5, '#3a2a2c', [[gx - 9 + sway, 92], [gx - 7 + sway, 93.5 - join], [gx - 5 + sway, 92]]);
+  line(1.5, '#3a2a2c', [[gx - 9 + sway, 97.5], [gx - 6 + sway, 100 + join], [gx - 3 + sway, 97.5]]);
+
+  // Bride: long dress, veil trailing behind.
+  const bx = -34 + walk * 208, step = 1 - ease(0.52, 0.62), y = Math.abs(sin(i * 0.62)) * -2.6 * step, trail = 14 * step + 4, lift = sin(i * 0.62) * 3 * step;
+  shape(c, '#e4e6ef', () => { c.moveTo(bx - 4, 88 + y); c.bezierCurveTo(bx - 24, 112 + y, bx - 26 - trail, 150, bx - 34 - trail * 1.7, 203 + lift * 0.4); c.lineTo(bx - 6, 203); c.lineTo(bx + 2, 110 + y); });
+  shape(c, '#ffffff', () => { c.moveTo(bx - 9, 111 + y); c.quadraticCurveTo(bx, 116 + y, bx + 9, 111 + y); c.lineTo(bx + 8, 136 + y); c.bezierCurveTo(bx + 12, 164, bx + 22 + lift, 184, bx + 26 + lift, 206); c.quadraticCurveTo(bx - 4, 212, bx - 32 - trail, 206); c.bezierCurveTo(bx - 20, 180, bx - 10, 160, bx - 8, 136 + y); });
+  shape(c, '#e4e6ef', () => { c.moveTo(bx - 7, 140 + y); c.bezierCurveTo(bx - 6, 165, bx - 10 + lift, 188, bx - 13 + lift, 208); c.lineTo(bx - 21 + lift, 208); c.bezierCurveTo(bx - 14, 184, bx - 9, 164, bx - 7, 140 + y); });
+  c.fillStyle = skin[1]; c.fillRect(bx - 3.5, 100 + y, 7, 13); dot(c, bx, 94 + y, 10.5, skin[1]);
+  shape(c, '#7a4630', () => { c.moveTo(bx + 9, 88 + y); c.bezierCurveTo(bx + 5, 78 + y, bx - 14, 78 + y, bx - 12, 98 + y); c.bezierCurveTo(bx - 10, 104 + y, bx - 4, 102 + y, bx - 4, 94 + y); c.quadraticCurveTo(bx + 4, 92 + y, bx + 9, 88 + y); });
+  dot(c, bx - 10, 95 + y, 6, '#7a4630'); for (const k of [-1, 0, 1]) dot(c, bx - 3 + k * 5, 83.5 + y + Math.abs(k), 2.8, k ? '#ffffff' : '#e0596b');
+  line(1.5, '#3a2a2c', [[bx + 4, 94 + y], [bx + 6, 95.5 + y - join], [bx + 8, 94 + y]]);
+  line(1.5, '#3a2a2c', [[bx + 2, 99 + y], [bx + 5, 102 + y + join], [bx + 8, 99 + y]]);
+
+  // Their near arms. Both reach out and meet in the middle.
+  const mx = (bx + gx) / 2, my = 141, mix = (a, b) => a + (b - a) * join;
+  const gh = [mix(gx - 12, mx + 1), mix(156, my)], bh = [mix(bx + 13, mx - 1), mix(136 + y, my)];
+  line(8, '#26325c', [[gx - 7 + sway, 117], [mix(gx - 16, gx - 16), mix(138, 137)], [gh[0] + 3 * join, gh[1]]]);
+  line(6, skin[1], [[bx + 6, 116 + y], [bx + 6, mix(134, 138) + y], bh]);
+  dot(c, gh[0] - 1, gh[1], 4.6, skin[0]); dot(c, bh[0] + 1, bh[1] - 1, 4.2, skin[1]);
+  // Her flowers, in the other hand.
+  const fx = bx + mix(14, -2), fy = mix(134, 146) + y;
+  for (const [a, b, r, col] of [[0, 8, 4, '#5f9379'], [-5, 1, 5, '#f49bab'], [5, 2, 5, '#e0596b'], [0, -4, 5, '#ffffff'], [1, 2, 4, '#f49bab']]) dot(c, fx + a, fy + b, r, col);
+  c.restore();
+
+  // Guests in front, who slide away as we move in. Then petals.
+  for (let k = 0; k < 7; k++) {
+    const x = 22 + k * 46, gy = 232 + 5 * hash(k + 2) + near * 60;
+    shape(c, '#3d6553', () => c.ellipse(x, gy + 26, 21, 24, 0, 0, tau)); dot(c, x, gy - 4, 10.5, '#3d6553');
+  }
+  if (p > 0.64) for (let k = 0; k < 40; k++) {
+    const q = (p - 0.64) / 0.36, fall = q * (190 + 130 * hash(k)) - 150 * hash(k + 20);
+    if (fall > 0) { c.save(); c.translate(hash(k + 4) * W + sin(q * 8 + k) * 9, fall - 8); c.rotate(q * 9 + k); shape(c, k % 3 ? '#f49bab' : '#ffffff', () => c.ellipse(0, 0, 5.5, 3, 0, 0, tau)); c.restore(); }
+  }
+}
+
 export const SAMPLES = [
   { id: 'whale', title: 'Whale', pages: 24, sound: 'whale', look: 'colour', draw: whale },
+  { id: 'wedding', title: 'Wedding', pages: 48, sound: 'bridal', look: 'colour', ends: true, draw: wedding },
   { id: 'rocket', title: 'Lift-off', pages: 48, sound: 'engine', look: 'colour', ends: true, draw: rocket },
   { id: 'runner', title: 'Hurdle', pages: 24, sound: 'footsteps', look: 'ink', draw: runner },
 ];
